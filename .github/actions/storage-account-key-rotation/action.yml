@@ -37,7 +37,7 @@ runs:
         SECRET_NAME: ${{ inputs.secret_name }}
       run: |
         connectionString=$(az storage account show-connection-string --name "${WEBAPP_STORAGE_ACCOUNT_NAME}" --resource-group "${RESOURCE_NAME_PREFIX}-rg" --key key2 --output tsv)
-        az keyvault secret set --name "${SECRET_NAME}" --vault-name "${RESOURCE_NAME_PREFIX}-kv" --value "$connectionString"
+        az keyvault secret set --name "${SECRET_NAME}" --vault-name "${RESOURCE_NAME_PREFIX}-kvrbac" --value "$connectionString"
         az webapp restart --resource-group "${RESOURCE_NAME_PREFIX}-rg" --name "${WEBAPP_NAME}"
 
     # Update the key1 access key, update KV and restart
@@ -51,7 +51,7 @@ runs:
       run: |
         az storage account keys renew --account-name "${WEBAPP_STORAGE_ACCOUNT_NAME}" --resource-group "${RESOURCE_NAME_PREFIX}-rg" --key key1
         connectionString=$(az storage account show-connection-string --name "${WEBAPP_STORAGE_ACCOUNT_NAME}" --resource-group "${RESOURCE_NAME_PREFIX}-rg" --key key1 --output tsv)
-        az keyvault secret set --name "${SECRET_NAME}" --vault-name "${RESOURCE_NAME_PREFIX}-kv" --value "$connectionString"
+        az keyvault secret set --name "${SECRET_NAME}" --vault-name "${RESOURCE_NAME_PREFIX}-kvrbac" --value "$connectionString"
         az webapp restart --resource-group "${RESOURCE_NAME_PREFIX}-rg" --name "${WEBAPP_NAME}"
 
     # Update the key2 access key
