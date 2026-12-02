@@ -49,16 +49,6 @@ public static class ServiceCollectionExtensions
                                                                             return
                                                                                 new ContentfulClient(client, OverrideUsePreviewApi(options, false));
                                                                         });
-        
-        services.TryAddTransient<IContentfulManagementClient>(sp =>
-                                                              {
-                                                                  var options =
-                                                                      sp.GetService<IOptions<ContentfulOptions>>()!
-                                                                        .Value;
-                                                                  var client = sp.GetService<HttpClient>();
-                                                                  return
-                                                                      new ContentfulManagementClient(client, OverrideUsePreviewApi(options, false));
-                                                              });
 
         return services;
     }
@@ -69,7 +59,6 @@ public static class ServiceCollectionExtensions
                {
                    DeliveryApiKey = existingOptions.DeliveryApiKey,
                    PreviewApiKey = existingOptions.PreviewApiKey,
-                   ManagementApiKey = existingOptions.ManagementApiKey,
                    MaxNumberOfRateLimitRetries = existingOptions.MaxNumberOfRateLimitRetries,
                    SpaceId = existingOptions.SpaceId,
                    Environment = existingOptions.Environment,
