@@ -182,4 +182,82 @@ public class AdvicePageMapperTests
         result.BackToTopButton.Should().NotBeNull();
         result.BackToTopButton!.Text.Should().Be("Back to top text");
     }
+
+    private static Document BodyWithAnchoredHeadings()
+    {
+        return new Document
+               {
+                   Content =
+                   [
+                       ContentfulContentHelper.EmbeddedParagraphWithHeading("First heading", "first", "Body 1"),
+                       ContentfulContentHelper.EmbeddedParagraphWithHeading("Second heading", "second", "Body 2")
+                   ]
+               };
+    }
+
+    [TestMethod]
+    public async Task Map_StaticPageWithShowContentsList_MapsContentsList()
+    {
+        var page = new StaticPage
+                   {
+                       Heading = "Heading",
+                       Body = BodyWithAnchoredHeadings(),
+                       ShowContentsList = true
+                   };
+        var mapper = new StaticPageMapper(new Mock<IGovUkContentParser>().Object);
+
+        var result = await mapper.Map(page);
+
+        result.ContentsList.Select(x => (x.Text, x.Id))
+              .Should().Equal(("First heading", "first"), ("Second heading", "second"));
+    }
+
+    [TestMethod]
+    public async Task Map_StaticPageWithoutShowContentsList_MapsEmptyContentsList()
+    {
+        var page = new StaticPage
+                   {
+                       Heading = "Heading",
+                       Body = BodyWithAnchoredHeadings(),
+                       ShowContentsList = false
+                   };
+        var mapper = new StaticPageMapper(new Mock<IGovUkContentParser>().Object);
+
+        var result = await mapper.Map(page);
+
+        result.ContentsList.Should().BeEmpty();
+    }
+
+    [TestMethod]
+    public async Task Map_CannotFindQualificationPageWithShowContentsList_MapsContentsList()
+    {
+        var page = new CannotFindQualificationPage
+                   {
+                       Heading = "Heading",
+                       Body = BodyWithAnchoredHeadings(),
+                       ShowContentsList = true
+                   };
+        var mapper = new StaticPageMapper(new Mock<IGovUkContentParser>().Object);
+
+        var result = await mapper.Map(page);
+
+        result.ContentsList.Select(x => (x.Text, x.Id))
+              .Should().Equal(("First heading", "first"), ("Second heading", "second"));
+    }
+
+    [TestMethod]
+    public async Task Map_CannotFindQualificationPageWithoutShowContentsList_MapsEmptyContentsList()
+    {
+        var page = new CannotFindQualificationPage
+                   {
+                       Heading = "Heading",
+                       Body = BodyWithAnchoredHeadings(),
+                       ShowContentsList = false
+                   };
+        var mapper = new StaticPageMapper(new Mock<IGovUkContentParser>().Object);
+
+        var result = await mapper.Map(page);
+
+        result.ContentsList.Should().BeEmpty();
+    }
 }

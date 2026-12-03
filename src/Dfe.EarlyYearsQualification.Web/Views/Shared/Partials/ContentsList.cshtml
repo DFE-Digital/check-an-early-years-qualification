@@ -1,0 +1,14 @@
+@model List<Dfe.EarlyYearsQualification.Web.Models.Content.ContentsListItemModel>
+
+<nav class="app-contents-list govuk-!-margin-bottom-4" aria-label="Contents" id="contents-list">
+    <h2 class="app-contents-list__title govuk-body-s" id="contents-list-heading">Contents</h2>
+    <ol class="app-contents-list__list govuk-body-s">
+        @foreach (var item in Model)
+        {
+            <li class="app-contents-list__list-item app-contents-list__list-item--dashed">
+                <span class="app-contents-list__list-item-dash" aria-hidden="true"></span>
+                <a class="app-contents-list__link govuk-link govuk-link--no-underline" href="#@item.Id">@item.Text</a>
+            </li>
+        }
+    </ol>
+</nav>

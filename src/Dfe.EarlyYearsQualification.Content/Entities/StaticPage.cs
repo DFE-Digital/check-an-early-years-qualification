@@ -15,4 +15,6 @@ public class StaticPage
     public bool IsIndexable { get; init; }
 
     public BackToTopButton? BackToTopButton { get; init; }
+
+    public bool ShowContentsList { get; init; }
 }

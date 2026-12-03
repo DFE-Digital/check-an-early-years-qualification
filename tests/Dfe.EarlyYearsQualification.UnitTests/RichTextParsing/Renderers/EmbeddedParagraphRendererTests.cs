@@ -94,4 +94,84 @@ public class EmbeddedParagraphRendererTests
 
         result.Should().Be("<p class=\"govuk-body\">Test Content</p>");
     }
+
+    [TestMethod]
+    public async Task EmbeddedParagraphRenderer_WithHeadingAndId_RendersAnchoredHeadingBeforeContent()
+    {
+        var content = ContentfulContentHelper.EmbeddedParagraphWithHeading(" Test Heading ", " test-id ", "Test Content");
+
+        var result = await new EmbeddedParagraphRenderer().RenderAsync(content);
+
+        result.Should()
+              .Be("<h2 class=\"govuk-heading-l\" id=\"test-id\">Test Heading</h2><p class=\"govuk-body\">Test Content</p>");
+    }
+
+    [TestMethod]
+    public async Task EmbeddedParagraphRenderer_WithHeadingAndId_HtmlEncodesHeadingAndId()
+    {
+        var content = ContentfulContentHelper.EmbeddedParagraphWithHeading("<script>alert(1)</script>",
+                                                                           "\"><img src=x>",
+                                                                           "Test Content");
+
+        var result = await new EmbeddedParagraphRenderer().RenderAsync(content);
+
+        result.Should().StartWith("<h2 class=\"govuk-heading-l\" id=\"&quot;&gt;&lt;img src=x&gt;\">" +
+                                  "&lt;script&gt;alert(1)&lt;/script&gt;</h2>");
+        result.Should().NotContain("<script>");
+    }
+
+    [TestMethod]
+    [DataRow(null, "test-id")]
+    [DataRow("", "test-id")]
+    [DataRow("Test Heading", null)]
+    [DataRow("Test Heading", " ")]
+    public async Task EmbeddedParagraphRenderer_MissingHeadingOrId_RendersContentOnly(string? heading, string? headingId)
+    {
+        var embeddedParagraph = new EmbeddedParagraph
+                                {
+                                    Heading = heading,
+                                    HeadingId = headingId,
+                                    Content = ContentfulContentHelper.Paragraph("Test Content")
+                                };
+
+        var content = new EntryStructure { Data = new EntryStructureData { Target = embeddedParagraph } };
+
+        var result = await new EmbeddedParagraphRenderer().RenderAsync(content);
+
+        result.Should().Be("<p class=\"govuk-body\">Test Content</p>");
+    }
+
+    [TestMethod]
+    public async Task EmbeddedParagraphRenderer_NullContent_RendersEmptyString()
+    {
+        var content = new EntryStructure
+                      {
+                          Data = new EntryStructureData { Target = new EmbeddedParagraph { Content = null } }
+                      };
+
+        var result = await new EmbeddedParagraphRenderer().RenderAsync(content);
+
+        result.Should().BeEmpty();
+    }
+
+    [TestMethod]
+    public async Task EmbeddedParagraphRenderer_NullContentWithHeading_RendersHeadingOnly()
+    {
+        var content = new EntryStructure
+                      {
+                          Data = new EntryStructureData
+                                 {
+                                     Target = new EmbeddedParagraph
+                                              {
+                                                  Heading = "Test Heading",
+                                                  HeadingId = "test-id",
+                                                  Content = null
+                                              }
+                                 }
+                      };
+
+        var result = await new EmbeddedParagraphRenderer().RenderAsync(content);
+
+        result.Should().Be("<h2 class=\"govuk-heading-l\" id=\"test-id\">Test Heading</h2>");
+    }
 }

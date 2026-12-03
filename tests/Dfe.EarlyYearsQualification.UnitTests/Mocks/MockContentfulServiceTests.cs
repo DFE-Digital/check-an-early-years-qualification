@@ -159,6 +159,11 @@ public class MockContentfulServiceTests
               .Which.Content.Should().ContainSingle(x => ((Text)x).Value == "Test Static Page Body");
         result.BackButton!.DisplayText.Should().Be("Back to what level is the qualification");
         result.BackButton.Href.Should().Be("/questions/what-level-is-the-qualification");
+        result.ShowContentsList.Should().BeTrue();
+        result.Body.Content.Skip(1)
+              .Select(x => ((EntryStructure)x).Data.Target as EmbeddedParagraph)
+              .Select(x => (x!.Heading, x.HeadingId))
+              .Should().Equal(("Level 2 qualifications", "level-2"), ("Level 3 qualifications", "level-3"));
     }
 
     [TestMethod]

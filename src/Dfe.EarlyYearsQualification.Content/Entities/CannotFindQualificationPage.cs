@@ -17,4 +17,6 @@ public class CannotFindQualificationPage
     public bool IsPractitionerSpecificPage { get; init; }
 
     public BackToTopButton? BackToTopButton { get; init; }
+
+    public bool ShowContentsList { get; init; }
 }

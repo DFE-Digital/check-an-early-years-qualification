@@ -92,9 +92,11 @@ public class MockContentfulService : IContentService
 
                    StaticPages.EarlyYearsQualificationLevels =>
                        await Task.FromResult(CreateStaticPage("Early years qualification levels",
-                                                              body, WhatLevelIsTheQualificationPath,
+                                                              EarlyYearsQualificationLevelsBody(),
+                                                              WhatLevelIsTheQualificationPath,
                                                               backButtonText: "Back to what level is the qualification",
-                                                              backToTopButton: BackToTopButton)),
+                                                              backToTopButton: BackToTopButton,
+                                                              showContentsList: true)),
                    _ => null
                };
     }
@@ -1721,7 +1723,8 @@ public class MockContentfulService : IContentService
                                                OpenGraphData? openGraphData = null, 
                                                string backButtonText = "TEST", 
                                                bool isIndexable = false,
-                                               BackToTopButton? backToTopButton = null)
+                                               BackToTopButton? backToTopButton = null,
+                                               bool showContentsList = false)
     {
         return new StaticPage
                {
@@ -1735,7 +1738,23 @@ public class MockContentfulService : IContentService
                                 },
                    OpenGraph = openGraphData,
                    IsIndexable = isIndexable,
-                   BackToTopButton = backToTopButton
+                   BackToTopButton = backToTopButton,
+                   ShowContentsList = showContentsList
+               };
+    }
+
+    private static Document EarlyYearsQualificationLevelsBody()
+    {
+        return new Document
+               {
+                   Content =
+                   [
+                       new Paragraph { Content = [new Text { Value = "Test Static Page Body" }] },
+                       ContentfulContentHelper.EmbeddedParagraphWithHeading("Level 2 qualifications", "level-2",
+                                                                            "Level 2 body text"),
+                       ContentfulContentHelper.EmbeddedParagraphWithHeading("Level 3 qualifications", "level-3",
+                                                                            "Level 3 body text")
+                   ]
                };
     }
 }
