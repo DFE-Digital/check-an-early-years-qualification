@@ -20,7 +20,8 @@ public class StaticPageMapper(IGovUkContentParser contentParser) : IStaticPageMa
                    OpenGraphData = OpenGraphDataMapper.Map(page.OpenGraph),
                    IsIndexable = page.IsIndexable,
                    BackToTopButton = BackToTopButtonMapper.Map(page.BackToTopButton),
-                   ContentsList = page.ShowContentsList ? ContentsListMapper.Map(page.Body) : []
+                   ContentsList = page.ShowContentsList ? ContentsListMapper.Map(page.Body) : [],
+                   InsetTextContent = await MapInsetText(page.InsetText)
                };
     }
 
@@ -37,7 +38,18 @@ public class StaticPageMapper(IGovUkContentParser contentParser) : IStaticPageMa
                    UserType = cannotFindQualificationPage.IsPractitionerSpecificPage? UserTypes.Practitioner: UserTypes.Manager,
                    ContentsList = cannotFindQualificationPage.ShowContentsList
                                       ? ContentsListMapper.Map(cannotFindQualificationPage.Body)
-                                      : []
+                                      : [],
+                   InsetTextContent = await MapInsetText(cannotFindQualificationPage.InsetText)
                };
+    }
+
+    private async Task<string> MapInsetText(GovUkInsetTextModel? insetText)
+    {
+        if (insetText?.Content is null || insetText.Content.Content.Count == 0)
+        {
+            return string.Empty;
+        }
+
+        return await contentParser.ToHtml(insetText.Content);
     }
 }

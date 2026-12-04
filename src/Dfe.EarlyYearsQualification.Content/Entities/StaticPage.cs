@@ -17,4 +17,6 @@ public class StaticPage
     public BackToTopButton? BackToTopButton { get; init; }
 
     public bool ShowContentsList { get; init; }
+
+    public GovUkInsetTextModel? InsetText { get; init; }
 }

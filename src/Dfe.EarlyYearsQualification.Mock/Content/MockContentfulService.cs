@@ -96,7 +96,11 @@ public class MockContentfulService : IContentService
                                                               WhatLevelIsTheQualificationPath,
                                                               backButtonText: "Back to what level is the qualification",
                                                               backToTopButton: BackToTopButton,
-                                                              showContentsList: true)),
+                                                              showContentsList: true,
+                                                              insetText: new GovUkInsetTextModel
+                                                                         {
+                                                                             Content = ContentfulContentHelper.Paragraph("This is the inset text")
+                                                                         })),
                    _ => null
                };
     }
@@ -1724,7 +1728,8 @@ public class MockContentfulService : IContentService
                                                string backButtonText = "TEST", 
                                                bool isIndexable = false,
                                                BackToTopButton? backToTopButton = null,
-                                               bool showContentsList = false)
+                                               bool showContentsList = false,
+                                               GovUkInsetTextModel? insetText = null)
     {
         return new StaticPage
                {
@@ -1739,7 +1744,8 @@ public class MockContentfulService : IContentService
                    OpenGraph = openGraphData,
                    IsIndexable = isIndexable,
                    BackToTopButton = backToTopButton,
-                   ShowContentsList = showContentsList
+                   ShowContentsList = showContentsList,
+                   InsetText = insetText
                };
     }
 
