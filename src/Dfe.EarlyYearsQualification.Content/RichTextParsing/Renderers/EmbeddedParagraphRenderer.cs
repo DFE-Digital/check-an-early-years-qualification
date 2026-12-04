@@ -1,3 +1,4 @@
+using System.Net;
 using Contentful.Core.Models;
 using Dfe.EarlyYearsQualification.Content.Entities;
 using Dfe.EarlyYearsQualification.Content.RichTextParsing.Helpers;
@@ -22,6 +23,16 @@ public class EmbeddedParagraphRenderer : IContentRenderer
     {
         var model = (content as EntryStructure)!.Data.Target as EmbeddedParagraph;
 
-        return await NestedContentHelper.Render(model!.Content!.Content);
+        var body = model!.Content is null ? string.Empty : await NestedContentHelper.Render(model.Content.Content);
+
+        if (!model.HasAnchoredHeading)
+        {
+            return body;
+        }
+
+        var id = WebUtility.HtmlEncode(model.HeadingId!.Trim());
+        var heading = WebUtility.HtmlEncode(model.Heading!.Trim());
+
+        return $"<h2 class=\"govuk-heading-l\" id=\"{id}\">{heading}</h2>{body}";
     }
 }
