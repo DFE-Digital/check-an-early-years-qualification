@@ -457,7 +457,7 @@ resource "azapi_update_resource" "enable_sidecar" {
 resource "azapi_update_resource" "enable_sidecar_slot" {
   count = var.environment != "development" ? 1 : 0
 
-  resource_id = azurerm_linux_web_app.webapp_slot.0.id
+  resource_id = azurerm_linux_web_app_slot.webapp_slot[0].identity[0].principal_id
   type        = "Microsoft.Web/sites@2024-04-01"
   body = {
     properties = {
@@ -494,7 +494,7 @@ resource "azapi_resource" "webapp_container_slot" {
 
   depends_on = [azapi_update_resource.enable_sidecar_slot]
   type       = "Microsoft.Web/sites/sitecontainers@2024-04-01"
-  parent_id  = azurerm_linux_web_app.webapp_slot.0.id
+  parent_id  = azurerm_linux_web_app_slot.webapp_slot[0].identity[0].principal_id
   name       = "early-years-qualification"
   # https://learn.microsoft.com/en-us/rest/api/appservice/web-apps/create-or-update-site-container?view=rest-appservice-2024-04-01#request-body
   body = {
@@ -532,7 +532,7 @@ resource "azapi_resource" "otel_collector_slot" {
 
   depends_on = [azapi_update_resource.enable_sidecar_slot]
   type       = "Microsoft.Web/sites/sitecontainers@2024-04-01"
-  parent_id  = azurerm_linux_web_app.webapp_slot.0.id
+  parent_id  = azurerm_linux_web_app_slot.webapp_slot[0].identity[0].principal_id
   name       = "otel-collector"
   # https://learn.microsoft.com/en-us/rest/api/appservice/web-apps/create-or-update-site-container?view=rest-appservice-2024-04-01#request-body
   body = {
