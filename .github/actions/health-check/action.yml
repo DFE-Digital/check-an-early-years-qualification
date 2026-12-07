@@ -32,7 +32,7 @@ runs:
         echo "Checking health at: ${TARGET_URL}"
 
         until [ ${attempt_counter} -eq ${max_attempts} ]; do
-          status_code=$(curl --location --output /dev/null --silent -w '%{http_code}' "$TARGET_URL")
+          status_code=$(curl --proto "=https" --location --output /dev/null --silent -w '%{http_code}' "$TARGET_URL")
 
           echo "Response status code: $status_code"
 
