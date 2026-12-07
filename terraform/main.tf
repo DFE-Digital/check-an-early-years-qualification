@@ -142,7 +142,7 @@ module "webapp" {
   webapp_name                                           = var.webapp_name
   webapp_slot_name                                      = var.webapp_slot_name
   webapp_app_settings                                   = local.webapp_app_settings
-  webapp_slot_app_settings                              = local.webapp_slot_app_settings
+  webapp_slot_app_settings                              = local.webapp_app_settings
   webapp_docker_image                                   = var.webapp_docker_image
   webapp_docker_image_tag                               = var.webapp_docker_image_tag
   webapp_docker_registry_url                            = var.webapp_docker_registry_url

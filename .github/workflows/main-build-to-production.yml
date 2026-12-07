@@ -1,0 +1,165 @@
+name: Main build & deploy 
+
+on:
+  workflow_dispatch:
+    
+jobs:
+  
+  set-env:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-22.04
+    name: Set Environment Values
+    outputs:
+      branch: ${{ steps.var.outputs.branch }}
+      checked-out-sha: ${{ steps.var.outputs.checked-out-sha }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.ref }}
+
+      - id: var
+        run: |
+          GIT_BRANCH=${GITHUB_BASE_REF:-${GITHUB_REF#refs/heads/}}
+          CHECKED_OUT_SHA="$(git log -1 '--format=format:%H')"
+          echo "branch=$GIT_BRANCH" >> $GITHUB_OUTPUT
+          echo "checked-out-sha=${CHECKED_OUT_SHA}" >> $GITHUB_OUTPUT
+
+  create-and-publish-image:
+    if: github.ref == 'refs/heads/main'
+    needs: set-env
+    name: Create & Publish Image
+    uses: ./.github/workflows/build-image.yml
+    secrets: inherit
+    permissions:
+      packages: write
+    with:
+      branch: ${{ needs.set-env.outputs.branch }}
+      checked-out-sha: ${{ needs.set-env.outputs.checked-out-sha }}
+
+  deploy-to-production:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-22.04
+    needs: [create-and-publish-image]
+    name: Deploy to production
+    environment: production
+    # Permissions for OIDC authentication
+    permissions:
+      id-token: write
+      contents: read
+    env:
+      SUBSCRIPTION_ID: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+      RESOURCE_GROUP: ${{ vars.RESOURCE_NAME_PREFIX }}-rg
+      WEBAPP_NAME: ${{ vars.WEBAPP_NAME }}
+      GREEN_SLOT: ${{ vars.WEBAPP_SLOT_NAME }}
+      CONTAINER_NAME: "early-years-qualification"
+      MAIN_IMAGE: ${{ needs.create-and-publish-image.outputs.dockerImageTag }}
+      SIDECAR_CONTAINER_NAME: "otel-collector"
+      SIDECAR_IMAGE: "ghcr.io/dfe-digital/early-years-qualification/otel-collector:v1"
+      API_VERSION: "2024-11-01"
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+
+      - name: Login to Azure CLI
+        uses: azure/login@532459ea530d8321f2fb9bb10d1e0bcf23869a43 # v3.0.0
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+      
+      # 1. Ensure 100% of live traffic is on Blue (production) before touching Green
+      - name: Route 100% traffic to Blue (production)
+        run: |
+          az webapp traffic-routing clear \
+            --resource-group "${RESOURCE_GROUP}" \
+            --name "${WEBAPP_NAME}"
+      
+      # 2. Deploy new containers to the idle Green slot
+      - name: Deploy Main Container to Green Slot
+        uses: ./.github/actions/update-sitecontainer
+        with:
+          subscription_id: ${{ env.SUBSCRIPTION_ID }}
+          resource_group: ${{ env.RESOURCE_GROUP }}
+          webapp_name: ${{ env.WEBAPP_NAME }}
+          slot_name: ${{ env.GREEN_SLOT }}
+          container_name: ${{ env.CONTAINER_NAME }}
+          image: ${{ env.MAIN_IMAGE }}
+          is_main: "true"
+          target_port: "8080"
+          api_version: ${{ env.API_VERSION }}
+
+      - name: Deploy OTel Sidecar to Green Slot
+        uses: ./.github/actions/update-sitecontainer
+        with:
+          subscription_id: ${{ env.SUBSCRIPTION_ID }}
+          resource_group: ${{ env.RESOURCE_GROUP }}
+          webapp_name: ${{ env.WEBAPP_NAME }}
+          slot_name: ${{ env.GREEN_SLOT }}
+          container_name: ${{ env.SIDECAR_CONTAINER_NAME }}
+          image: ${{ env.SIDECAR_IMAGE }}
+          is_main: "false"
+          target_port: "4318"
+          api_version: ${{ env.API_VERSION }}
+      
+      # 3. Verify Green slot is warm and passes smoke tests
+      - name: Health check Green slot
+        uses: ./.github/actions/health-check
+        with:
+          webapp_url: "${{ vars.WEBAPP_NAME }}-${{ vars.WEBAPP_SLOT_NAME }}"
+
+      - name: Install playwright
+        uses: ./.github/actions/install-playwright
+
+      - name: Run Playwright smoke tests against Green slot
+        uses: ./.github/actions/run-playwright-tests
+        with:
+          webapp_url: "${{ vars.WEBAPP_NAME }}-${{ vars.WEBAPP_SLOT_NAME }}.azurewebsites.net"
+          auth_secret: ${{ secrets.WEBAPP_E2E_ACCESS_KEY }}
+          test_type: 'smoke'
+      
+      # 4. Shift 100% of live traffic to the warmed Green slot (zero cold start)
+      - name: Route 100% traffic to Green
+        run: |
+          az webapp traffic-routing set \
+            --resource-group "${RESOURCE_GROUP}" \
+            --name "${WEBAPP_NAME}" \
+            --distribution "${GREEN_SLOT}=100"
+      
+      # 5. Update the now-idle Blue (production) slot in the background
+      - name: Sync Main Container on Idle Blue Slot
+        uses: ./.github/actions/update-sitecontainer
+        with:
+          subscription_id: ${{ env.SUBSCRIPTION_ID }}
+          resource_group: ${{ env.RESOURCE_GROUP }}
+          webapp_name: ${{ env.WEBAPP_NAME }}
+          container_name: ${{ env.CONTAINER_NAME }}
+          image: ${{ env.MAIN_IMAGE }}
+          is_main: "true"
+          target_port: "8080"
+          api_version: ${{ env.API_VERSION }}
+
+      - name: Sync OTel Sidecar on Idle Blue Slot
+        uses: ./.github/actions/update-sitecontainer
+        with:
+          subscription_id: ${{ env.SUBSCRIPTION_ID }}
+          resource_group: ${{ env.RESOURCE_GROUP }}
+          webapp_name: ${{ env.WEBAPP_NAME }}
+          container_name: ${{ env.SIDECAR_CONTAINER_NAME }}
+          image: ${{ env.SIDECAR_IMAGE }}
+          is_main: "false"
+          target_port: "4318"
+          api_version: ${{ env.API_VERSION }}
+      
+      # 6. Wait for Blue's new containers to warm up before returning traffic
+      - name: Health check synced Blue slot
+        uses: ./.github/actions/health-check
+        with:
+          webapp_url: "${{ vars.WEBAPP_NAME }}"
+          routing_name: "self"
+      
+      # 7. Return 100% of live traffic back to Blue (steady state)
+      - name: Route 100% traffic back to Blue (production)
+        run: |
+          az webapp traffic-routing clear \
+            --resource-group "${RESOURCE_GROUP}" \
+            --name "${WEBAPP_NAME}"   

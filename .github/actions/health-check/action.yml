@@ -5,6 +5,10 @@ inputs:
   webapp_url:
     required: true
     type: string
+  routing_name:
+    required: false
+    default: ""
+    type: string
 
 runs:
   using: composite
@@ -14,27 +18,36 @@ runs:
       shell: bash
       env:
         WEBAPP_URL: ${{ inputs.webapp_url }}
+        ROUTING_NAME: ${{ inputs.routing_name }}
       run: |
         attempt_counter=0
         max_attempts=5
 
+        # Setting the routing name forces Azure to bypass the primary slot and route directly to the secondary slot
+        TARGET_URL="https://${WEBAPP_URL}.azurewebsites.net/health"
+        if [[ -n "$ROUTING_NAME" ]]; then
+          TARGET_URL="${TARGET_URL}?x-ms-routing-name=${ROUTING_NAME}"
+        fi
+
+        echo "Checking health at: ${TARGET_URL}"
+
         until [ ${attempt_counter} -eq ${max_attempts} ]; do
-          status_code=$(curl --output /dev/null --silent -w '%{http_code}' "https://${WEBAPP_URL}.azurewebsites.net/health")
+          status_code=$(curl --location --output /dev/null --silent -w '%{http_code}' "$TARGET_URL")
 
           echo "Response status code: $status_code"
-            
+
           if [[ "$status_code" -eq 200 ]]; then
             echo "Success"
             exit 0
           else
             attempt_counter=$((attempt_counter + 1))
-            
-          if [ ${attempt_counter} -eq ${max_attempts} ]; then
-            echo "Max attempts reached. Failed!"
-            exit 1
-          fi
 
-          echo "Current retry count: $attempt_counter"
+            if [ ${attempt_counter} -eq ${max_attempts} ]; then
+              echo "Max attempts reached. Failed!"
+              exit 1
+            fi
+
+            echo "Current retry count: $attempt_counter"
             sleep 20s
           fi
         done
