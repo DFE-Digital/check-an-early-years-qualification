@@ -159,10 +159,10 @@ public class QualificationListControllerTests
                                                          mockQualificationDownloadService.Object,
                                                          mockEnvironmentService.Object);
         
-        (byte[] fileContents, string fileName) = (Encoding.UTF8.GetBytes("test"), "test.csv");
+        byte[] fileContents = Encoding.UTF8.GetBytes("test");
 
-        mockQualificationDownloadService.Setup(x => x.GetEyqlDownload(It.IsAny<string>()))
-                                        .ReturnsAsync((fileContents, fileName));
+        mockQualificationDownloadService.Setup(x => x.GetEyqlDataForDownload())
+                                        .ReturnsAsync(fileContents);
 
         var result = await controller.Download();
 
@@ -172,9 +172,9 @@ public class QualificationListControllerTests
         resultType.Should().NotBeNull();
         resultType.FileContents.Should().NotBeEmpty();
         resultType.FileContents.Should().Equal(fileContents);
-        resultType.FileDownloadName.Should().Be(fileName);
+        resultType.FileDownloadName.Should().Be("Early-Years-Qualifications-List.csv");
 
-        mockQualificationDownloadService.Verify(x => x.GetEyqlDownload("Development"), Times.Once);
+        mockQualificationDownloadService.Verify(x => x.GetEyqlDataForDownload(), Times.Once);
     }
     
     [TestMethod]
@@ -188,12 +188,11 @@ public class QualificationListControllerTests
         var controller = new QualificationListController(mockLogger.Object, mockWebViewService.Object,
                                                          mockQualificationDownloadService.Object,
                                                          mockEnvironmentService.Object);
+        
+        byte[] fileContents = Array.Empty<byte>();
 
-
-        (byte[] fileContents, string fileName) = (Array.Empty<byte>(), "test.csv");
-
-        mockQualificationDownloadService.Setup(x => x.GetEyqlDownload(It.IsAny<string>()))
-                                        .ReturnsAsync((fileContents, fileName));
+        mockQualificationDownloadService.Setup(x => x.GetEyqlDataForDownload())
+                                        .ReturnsAsync(fileContents);
 
         var result = await controller.Download();
 
@@ -205,7 +204,7 @@ public class QualificationListControllerTests
         resultType.ControllerName.Should().Be("Error");
 
         mockLogger.VerifyError("Null or empty EYQL content returned");
-        mockQualificationDownloadService.Verify(x => x.GetEyqlDownload("Development"), Times.Once);
+        mockQualificationDownloadService.Verify(x => x.GetEyqlDataForDownload(), Times.Once);
     }
 
     [TestMethod]
