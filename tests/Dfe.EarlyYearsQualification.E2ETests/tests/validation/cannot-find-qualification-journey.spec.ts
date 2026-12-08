@@ -297,7 +297,7 @@ test.describe('A spec used to validate variants for qualification results and â€
                 await expect(page.getByText('Related content')).not.toBeAttached();
             }
             else {
-                await expect(page.getByText('Related content')).toBeVisible();
+                await expect(page.locator('#static-page-body').getByText('Related content')).toBeVisible();
                 await expect(page.getByText('If you need more help')).not.toBeAttached();
             }
         });
