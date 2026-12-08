@@ -23,7 +23,8 @@ type Scenario = {
     yearAwarded: string,
     selectedLevel: number,
     expectedText: string,
-    expectedUrl: string
+    expectedUrl: string,
+    insetTextSelector?: string
 }
 
 const expectedTexts: Record<string, string> = {
@@ -121,7 +122,9 @@ test.describe('A spec used to validate variants for qualification results and â€
             monthAwarded: '02',
             yearAwarded: '2002',
             selectedLevel: 0,
-            expectedText: expectedTexts.before2014
+            expectedText: expectedTexts.before2014,
+            // This page uses the static page inset text field rather than inset text inside the body content
+            insetTextSelector: "#static-page-inset-text"
         }),
 
         // Between 1 September 2014 and 31 March 2019
@@ -273,7 +276,8 @@ test.describe('A spec used to validate variants for qualification results and â€
     // pracitioner scenarios have the same data as manager scenarios, but isCheckingOwnQualification is true
     const practitionerScenarios = managerScenarios.map(obj => ({
         ...obj,
-        isCheckingOwnQualification: true
+        isCheckingOwnQualification: true,
+        insetTextSelector: undefined
     }));
 
     [...managerScenarios, ...practitionerScenarios].forEach((scenario) => {
@@ -286,7 +290,7 @@ test.describe('A spec used to validate variants for qualification results and â€
             await selectNotOnTheListAsTheAwardingOrganisation(page);
             await checkYourAnswersPage(page);
             await selectICannotFindTheQualification(page);
-            await checkText(page, "#static-page-body > div.govuk-inset-text > p", getHeaderText(scenario));
+            await checkText(page, scenario.insetTextSelector ?? "#static-page-body > div.govuk-inset-text > p", getHeaderText(scenario));
 
             if (scenario.isCheckingOwnQualification) {
                 await expect(page.getByText('If you need more help')).toBeVisible();
