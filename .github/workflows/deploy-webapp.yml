@@ -141,6 +141,8 @@ jobs:
         uses: ./.github/actions/health-check
         with:
           webapp_url: "${{ vars.WEBAPP_NAME }}-${{ vars.WEBAPP_SLOT_NAME }}"
+          expected_sha: ${{ env.EXPECTED_SHA }}
+          max_attempts: "30"
 
       - name: Install Playwright
         if: steps.deploy_mode.outputs.recovery_mode == 'false'
@@ -223,6 +225,8 @@ jobs:
         uses: ./.github/actions/health-check
         with:
           webapp_url: "${{ vars.WEBAPP_NAME }}"
+          expected_sha: ${{ env.EXPECTED_SHA }}
+          max_attempts: "30"
 
       # 9a. Auto-rollback to Green if live verification fails after Step 7
       - name: Rollback traffic to Green slot

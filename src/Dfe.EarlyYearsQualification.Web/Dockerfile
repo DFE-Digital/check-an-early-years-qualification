@@ -9,6 +9,9 @@ RUN dotnet publish "src/Dfe.EarlyYearsQualification.Web/Dfe.EarlyYearsQualificat
 RUN rm -rf /src
 
 FROM base AS final
+# Returned in the /health response body so deployments can confirm the new image is serving
+ARG COMMIT_SHA=""
+ENV COMMIT_SHA=$COMMIT_SHA
 WORKDIR /src
 RUN useradd -m dotnet
 COPY --from=build /out/publish .
