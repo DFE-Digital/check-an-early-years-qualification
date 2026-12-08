@@ -37,7 +37,9 @@ jobs:
       SIDECAR_CONTAINER_NAME: "otel-collector"
       SIDECAR_IMAGE: "ghcr.io/dfe-digital/early-years-qualification/otel-collector:v1"
       API_VERSION: "2024-11-01"
-
+      EXPECTED_SHA: ${{ needs.set-env.outputs.checked-out-sha }}
+      RUNNER_RULE_NAME: "gh-runner-${{ github.run_id }}"
+      
     steps:
       - name: Check out exact built commit
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
@@ -50,6 +52,21 @@ jobs:
           client-id: ${{ secrets.AZURE_CLIENT_ID }}
           tenant-id: ${{ secrets.AZURE_TENANT_ID }}
           subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+          
+      # Production has "Deny public" access restrictions; temporarily allow this runner so it can health-check Blue directly.
+      # Removed again in the final always() step (and by the next terraform apply if that step never runs).
+      - name: Allow runner IP through production access restrictions
+        run: |
+          RUNNER_IP=$(curl --proto "=https" --silent --fail https://api.ipify.org)
+          echo "Allowing runner IP ${RUNNER_IP}"
+          az webapp config access-restriction add \
+            --resource-group "${RESOURCE_GROUP}" \
+            --name "${WEBAPP_NAME}" \
+            --rule-name "${RUNNER_RULE_NAME}" \
+            --action Allow \
+            --ip-address "${RUNNER_IP}/32" \
+            --priority 100 \
+            --output none    
 
       # 1a. Inspect current traffic routing
       - name: Check current traffic routing state
@@ -210,6 +227,8 @@ jobs:
         with:
           webapp_url: "${{ vars.WEBAPP_NAME }}"
           routing_name: "self"
+          expected_sha: ${{ env.EXPECTED_SHA }}
+          max_attempts: "30"
 
       # 7. Return 100% of live traffic back to Blue (steady state)
       - name: Route 100% traffic back to Blue (production)
@@ -250,3 +269,13 @@ jobs:
             echo "- **Next step:** Inspect Blue container logs, fix if needed, and re-run this workflow (it will automatically enter recovery mode and deploy directly to Blue)."
           } >> "$GITHUB_STEP_SUMMARY"
           echo "::error::Live traffic is pinned to Green (${GREEN_SLOT}). Do not manually clear traffic routing until Blue is healthy."
+          
+      - name: Remove runner IP from production access restrictions
+        if: always()
+        run: |
+          az webapp config access-restriction remove \
+            --resource-group "${RESOURCE_GROUP}" \
+            --name "${WEBAPP_NAME}" \
+            --rule-name "${RUNNER_RULE_NAME}" \
+            --output none \
+            || echo "::warning::Could not remove access restriction ${RUNNER_RULE_NAME}; it will be removed by the next terraform apply"
