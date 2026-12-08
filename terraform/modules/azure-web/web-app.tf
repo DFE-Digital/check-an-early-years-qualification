@@ -111,8 +111,7 @@ resource "azurerm_linux_web_app" "webapp" {
       tags["hidden-link: /app-insights-conn-string"],
       tags["hidden-link: /app-insights-instrumentation-key"],
       tags["hidden-link: /app-insights-resource-id"],
-      site_config.0.application_stack,
-      site_config.0.linux_fx_version
+      site_config.0.application_stack
     ]
   }
 
@@ -175,8 +174,7 @@ resource "azurerm_linux_web_app_slot" "webapp_slot" {
       tags["hidden-link: /app-insights-conn-string"],
       tags["hidden-link: /app-insights-instrumentation-key"],
       tags["hidden-link: /app-insights-resource-id"],
-      site_config.0.application_stack,
-      site_config.0.linux_fx_version
+      site_config.0.application_stack
     ]
   }
 }
