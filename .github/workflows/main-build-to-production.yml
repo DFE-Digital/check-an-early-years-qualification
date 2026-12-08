@@ -39,7 +39,7 @@ jobs:
   deploy-to-production:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-22.04
-    needs: [create-and-publish-image]
+    needs: [set-env, create-and-publish-image]
     name: Deploy to production
     environment: production
     # Permissions for OIDC authentication
@@ -56,6 +56,8 @@ jobs:
       SIDECAR_CONTAINER_NAME: "otel-collector"
       SIDECAR_IMAGE: "ghcr.io/dfe-digital/early-years-qualification/otel-collector:v1"
       API_VERSION: "2024-11-01"
+      EXPECTED_SHA: ${{ needs.set-env.outputs.checked-out-sha }}
+      RUNNER_RULE_NAME: "gh-runner-${{ github.run_id }}"
     steps:
       - name: Check out repository
         uses: actions/checkout@v7
@@ -67,7 +69,35 @@ jobs:
           tenant-id: ${{ secrets.AZURE_TENANT_ID }}
           subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
       
-      # 1. Ensure 100% of live traffic is on Blue (production) before touching Green
+      # Production has "Deny public" access restrictions; temporarily allow this runner so it can health-check Blue directly.
+      # Removed again in the final always() step (and by the next terraform apply if that step never runs).
+      - name: Allow runner IP through production access restrictions
+        run: |
+          RUNNER_IP=$(curl --proto "=https" --silent --fail https://api.ipify.org)
+          echo "Allowing runner IP ${RUNNER_IP}"
+          az webapp config access-restriction add \
+            --resource-group "${RESOURCE_GROUP}" \
+            --name "${WEBAPP_NAME}" \
+            --rule-name "${RUNNER_RULE_NAME}" \
+            --action Allow \
+            --ip-address "${RUNNER_IP}/32" \
+            --priority 100 \
+            --output none
+
+      # 1. Ensure 100% of live traffic is on Blue (production) before touching Green.
+      #    Check Blue first: if a previous run failed after updating Blue, traffic may have been left on Green deliberately.
+      - name: Health check Blue slot before routing traffic to it
+        id: blue-precheck
+        uses: ./.github/actions/health-check
+        with:
+          webapp_url: "${{ vars.WEBAPP_NAME }}"
+          routing_name: "self"
+
+      - name: Explain how to recover an unhealthy Blue slot
+        if: failure() && steps.blue-precheck.outcome == 'failure'
+        run: |
+          echo "::error::Blue (production slot) is unhealthy, so traffic has been left where it is. If a previous deployment left live traffic on Green, run 'Release build & deploy' with mode 'restore-blue' for this environment, then re-run this deployment."
+
       - name: Route 100% traffic to Blue (production)
         run: |
           az webapp traffic-routing clear \
@@ -106,6 +136,8 @@ jobs:
         uses: ./.github/actions/health-check
         with:
           webapp_url: "${{ vars.WEBAPP_NAME }}-${{ vars.WEBAPP_SLOT_NAME }}"
+          expected_sha: ${{ env.EXPECTED_SHA }}
+          max_attempts: "30"
 
       - name: Install playwright
         uses: ./.github/actions/install-playwright
@@ -156,10 +188,22 @@ jobs:
         with:
           webapp_url: "${{ vars.WEBAPP_NAME }}"
           routing_name: "self"
+          expected_sha: ${{ env.EXPECTED_SHA }}
+          max_attempts: "30"
       
       # 7. Return 100% of live traffic back to Blue (steady state)
       - name: Route 100% traffic back to Blue (production)
         run: |
           az webapp traffic-routing clear \
             --resource-group "${RESOURCE_GROUP}" \
-            --name "${WEBAPP_NAME}"   
+            --name "${WEBAPP_NAME}"
+
+      - name: Remove runner IP from production access restrictions
+        if: always()
+        run: |
+          az webapp config access-restriction remove \
+            --resource-group "${RESOURCE_GROUP}" \
+            --name "${WEBAPP_NAME}" \
+            --rule-name "${RUNNER_RULE_NAME}" \
+            --output none \
+            || echo "::warning::Could not remove access restriction ${RUNNER_RULE_NAME}; it will be removed by the next terraform apply"

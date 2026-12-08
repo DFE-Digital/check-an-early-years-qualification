@@ -2,10 +2,29 @@ name: Release build & deploy
 
 on:
   workflow_dispatch:
-    
+    inputs:
+      mode:
+        description: "deploy = build and release through staging then production. restore-blue = recover a failed deployment (see restore-blue job)"
+        required: true
+        default: deploy
+        type: choice
+        options:
+          - deploy
+          - restore-blue
+      restore_environment:
+        description: Environment to restore (restore-blue mode only)
+        required: false
+        default: production
+        type: choice
+        options:
+          - staging
+          - production
+
 jobs:
-  
+
+  # Skipped in restore-blue mode, which also skips everything that depends on it (build, staging, production)
   set-env:
+    if: inputs.mode == 'deploy'
     runs-on: ubuntu-22.04
     name: Set Environment Values
     outputs:
@@ -36,7 +55,7 @@ jobs:
 
   deploy-to-staging:
     runs-on: ubuntu-22.04
-    needs: [create-and-publish-image]
+    needs: [set-env, create-and-publish-image]
     name: Deploy to staging
     environment: staging
     # Permissions for OIDC authentication
@@ -53,6 +72,8 @@ jobs:
       SIDECAR_CONTAINER_NAME: "otel-collector"
       SIDECAR_IMAGE: "ghcr.io/dfe-digital/early-years-qualification/otel-collector:v1"
       API_VERSION: "2024-11-01"
+      EXPECTED_SHA: ${{ needs.set-env.outputs.checked-out-sha }}
+      RUNNER_RULE_NAME: "gh-runner-${{ github.run_id }}"
     steps:
       - name: Check out repository
         uses: actions/checkout@v7
@@ -65,7 +86,35 @@ jobs:
           tenant-id: ${{ secrets.AZURE_TENANT_ID }}
           subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
           
-      # 1. Ensure 100% of live traffic is on Blue (production) before touching Green
+      # Production has "Deny public" access restrictions; temporarily allow this runner so it can health-check Blue directly.
+      # Removed again in the final always() step (and by the next terraform apply if that step never runs).
+      - name: Allow runner IP through production access restrictions
+        run: |
+          RUNNER_IP=$(curl --proto "=https" --silent --fail https://api.ipify.org)
+          echo "Allowing runner IP ${RUNNER_IP}"
+          az webapp config access-restriction add \
+            --resource-group "${RESOURCE_GROUP}" \
+            --name "${WEBAPP_NAME}" \
+            --rule-name "${RUNNER_RULE_NAME}" \
+            --action Allow \
+            --ip-address "${RUNNER_IP}/32" \
+            --priority 100 \
+            --output none
+
+      # 1. Ensure 100% of live traffic is on Blue (production) before touching Green.
+      #    Check Blue first: if a previous run failed after updating Blue, traffic may have been left on Green deliberately.
+      - name: Health check Blue slot before routing traffic to it
+        id: blue-precheck
+        uses: ./.github/actions/health-check
+        with:
+          webapp_url: "${{ vars.WEBAPP_NAME }}"
+          routing_name: "self"
+
+      - name: Explain how to recover an unhealthy Blue slot
+        if: failure() && steps.blue-precheck.outcome == 'failure'
+        run: |
+          echo "::error::Blue (production slot) is unhealthy, so traffic has been left where it is. If a previous deployment left live traffic on Green, run 'Release build & deploy' with mode 'restore-blue' for this environment, then re-run this deployment."
+
       - name: Route 100% traffic to Blue (production)
         run: |
           az webapp traffic-routing clear \
@@ -104,6 +153,8 @@ jobs:
         uses: ./.github/actions/health-check
         with:
           webapp_url: "${{ vars.WEBAPP_NAME }}-${{ vars.WEBAPP_SLOT_NAME }}"
+          expected_sha: ${{ env.EXPECTED_SHA }}
+          max_attempts: "30"
 
       - name: Install playwright
         uses: ./.github/actions/install-playwright
@@ -161,16 +212,29 @@ jobs:
         with:
           webapp_url: "${{ vars.WEBAPP_NAME }}"
           routing_name: "self"
+          expected_sha: ${{ env.EXPECTED_SHA }}
+          max_attempts: "30"
       
       # 7. Return 100% of live traffic back to Blue (steady state)
       - name: Route 100% traffic back to Blue (production)
         run: |
           az webapp traffic-routing clear \
             --resource-group "${RESOURCE_GROUP}" \
-            --name "${WEBAPP_NAME}"   
+            --name "${WEBAPP_NAME}"
+
+      - name: Remove runner IP from production access restrictions
+        if: always()
+        run: |
+          az webapp config access-restriction remove \
+            --resource-group "${RESOURCE_GROUP}" \
+            --name "${WEBAPP_NAME}" \
+            --rule-name "${RUNNER_RULE_NAME}" \
+            --output none \
+            || echo "::warning::Could not remove access restriction ${RUNNER_RULE_NAME}; it will be removed by the next terraform apply"
+
   deploy-to-production:
     runs-on: ubuntu-22.04
-    needs: [create-and-publish-image, deploy-to-staging]
+    needs: [set-env, create-and-publish-image, deploy-to-staging]
     name: Deploy to production
     environment: production
     # Permissions for OIDC authentication
@@ -187,6 +251,8 @@ jobs:
       SIDECAR_CONTAINER_NAME: "otel-collector"
       SIDECAR_IMAGE: "ghcr.io/dfe-digital/early-years-qualification/otel-collector:v1"
       API_VERSION: "2024-11-01"
+      EXPECTED_SHA: ${{ needs.set-env.outputs.checked-out-sha }}
+      RUNNER_RULE_NAME: "gh-runner-${{ github.run_id }}"
     steps:
       - name: Check out repository
         uses: actions/checkout@v7
@@ -198,7 +264,35 @@ jobs:
           tenant-id: ${{ secrets.AZURE_TENANT_ID }}
           subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
       
-      # 1. Ensure 100% of live traffic is on Blue (production) before touching Green
+      # Production has "Deny public" access restrictions; temporarily allow this runner so it can health-check Blue directly.
+      # Removed again in the final always() step (and by the next terraform apply if that step never runs).
+      - name: Allow runner IP through production access restrictions
+        run: |
+          RUNNER_IP=$(curl --proto "=https" --silent --fail https://api.ipify.org)
+          echo "Allowing runner IP ${RUNNER_IP}"
+          az webapp config access-restriction add \
+            --resource-group "${RESOURCE_GROUP}" \
+            --name "${WEBAPP_NAME}" \
+            --rule-name "${RUNNER_RULE_NAME}" \
+            --action Allow \
+            --ip-address "${RUNNER_IP}/32" \
+            --priority 100 \
+            --output none
+
+      # 1. Ensure 100% of live traffic is on Blue (production) before touching Green.
+      #    Check Blue first: if a previous run failed after updating Blue, traffic may have been left on Green deliberately.
+      - name: Health check Blue slot before routing traffic to it
+        id: blue-precheck
+        uses: ./.github/actions/health-check
+        with:
+          webapp_url: "${{ vars.WEBAPP_NAME }}"
+          routing_name: "self"
+
+      - name: Explain how to recover an unhealthy Blue slot
+        if: failure() && steps.blue-precheck.outcome == 'failure'
+        run: |
+          echo "::error::Blue (production slot) is unhealthy, so traffic has been left where it is. If a previous deployment left live traffic on Green, run 'Release build & deploy' with mode 'restore-blue' for this environment, then re-run this deployment."
+
       - name: Route 100% traffic to Blue (production)
         run: |
           az webapp traffic-routing clear \
@@ -237,6 +331,8 @@ jobs:
         uses: ./.github/actions/health-check
         with:
           webapp_url: "${{ vars.WEBAPP_NAME }}-${{ vars.WEBAPP_SLOT_NAME }}"
+          expected_sha: ${{ env.EXPECTED_SHA }}
+          max_attempts: "30"
   
       - name: Install playwright
         uses: ./.github/actions/install-playwright
@@ -287,10 +383,175 @@ jobs:
         with:
           webapp_url: "${{ vars.WEBAPP_NAME }}"
           routing_name: "self"
+          expected_sha: ${{ env.EXPECTED_SHA }}
+          max_attempts: "30"
       
       # 7. Return 100% of live traffic back to Blue (steady state)
       - name: Route 100% traffic back to Blue (production)
         run: |
           az webapp traffic-routing clear \
             --resource-group "${RESOURCE_GROUP}" \
-            --name "${WEBAPP_NAME}"    
+            --name "${WEBAPP_NAME}"
+
+      - name: Remove runner IP from production access restrictions
+        if: always()
+        run: |
+          az webapp config access-restriction remove \
+            --resource-group "${RESOURCE_GROUP}" \
+            --name "${WEBAPP_NAME}" \
+            --rule-name "${RUNNER_RULE_NAME}" \
+            --output none \
+            || echo "::warning::Could not remove access restriction ${RUNNER_RULE_NAME}; it will be removed by the next terraform apply"
+
+  # Recovery for when a deployment fails after live traffic has been routed to the Green slot (e.g. the Blue
+  # health check fails), leaving the environment running on Green with Blue unhealthy.
+  #
+  # This does NOT deploy new code, so it does not need to go through staging: it copies the images Green is
+  # currently serving onto Blue, waits for Blue to be healthy on that same commit, then routes 100% of traffic
+  # back to Blue. Run this workflow again in deploy mode afterwards.
+  restore-blue:
+    if: inputs.mode == 'restore-blue'
+    runs-on: ubuntu-22.04
+    name: Restore Blue slot (${{ inputs.restore_environment }})
+    environment: ${{ inputs.restore_environment }}
+    concurrency:
+      group: deploy-${{ inputs.restore_environment }}
+      cancel-in-progress: false
+    # Permissions for OIDC authentication
+    permissions:
+      id-token: write
+      contents: read
+    env:
+      SUBSCRIPTION_ID: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+      RESOURCE_GROUP: ${{ vars.RESOURCE_NAME_PREFIX }}-rg
+      WEBAPP_NAME: ${{ vars.WEBAPP_NAME }}
+      GREEN_SLOT: ${{ vars.WEBAPP_SLOT_NAME }}
+      CONTAINER_NAME: "early-years-qualification"
+      SIDECAR_CONTAINER_NAME: "otel-collector"
+      API_VERSION: "2024-11-01"
+      RUNNER_RULE_NAME: "gh-runner-${{ github.run_id }}"
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+
+      - name: Login to Azure CLI
+        uses: azure/login@532459ea530d8321f2fb9bb10d1e0bcf23869a43 # v3.0.0
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+
+      # 1. Only act when traffic has been left on Green. If routing is already clear, Blue is live and this
+      #    workflow is the wrong tool (a broken live Blue is an outage: redeploy or roll back instead).
+      - name: Check current traffic routing
+        run: |
+          RULES=$(az webapp traffic-routing show \
+            --resource-group "${RESOURCE_GROUP}" \
+            --name "${WEBAPP_NAME}" \
+            --output json)
+          echo "Current routing rules: ${RULES}"
+
+          RULE_COUNT=$(echo "${RULES:-[]}" | jq 'if type == "array" then length elif type == "object" then (.rampUpRules // [] | length) else 0 end')
+          if [[ "$RULE_COUNT" -eq 0 ]]; then
+            echo "::error::No traffic routing rules are set, so 100% of traffic is already on Blue. Nothing to restore."
+            exit 1
+          fi
+
+      # 2. Work out exactly what Green is serving, so Blue gets the same images
+      - name: Read images running on Green slot
+        id: green
+        run: |
+          SLOT_URI="https://management.azure.com/subscriptions/${SUBSCRIPTION_ID}/resourceGroups/${RESOURCE_GROUP}/providers/Microsoft.Web/sites/${WEBAPP_NAME}/slots/${GREEN_SLOT}/sitecontainers"
+
+          MAIN_IMAGE=$(az rest --method GET --uri "${SLOT_URI}/${CONTAINER_NAME}?api-version=${API_VERSION}" --query properties.image --output tsv)
+          SIDECAR_IMAGE=$(az rest --method GET --uri "${SLOT_URI}/${SIDECAR_CONTAINER_NAME}?api-version=${API_VERSION}" --query properties.image --output tsv)
+
+          # Image tags are <branch>-<commit sha> (see build-image.yml)
+          COMMIT_SHA="${MAIN_IMAGE##*-}"
+          if [[ ! "$COMMIT_SHA" =~ ^[0-9a-f]{40}$ ]]; then
+            echo "::error::Could not read a commit SHA from Green's image '${MAIN_IMAGE}'"
+            exit 1
+          fi
+
+          echo "Green main image:    ${MAIN_IMAGE}"
+          echo "Green sidecar image: ${SIDECAR_IMAGE}"
+          echo "Commit SHA:          ${COMMIT_SHA}"
+
+          {
+            echo "main-image=${MAIN_IMAGE}"
+            echo "sidecar-image=${SIDECAR_IMAGE}"
+            echo "commit-sha=${COMMIT_SHA}"
+          } >> "$GITHUB_OUTPUT"
+
+      # 3. Make sure Green really is healthy on that commit before relying on it as the known-good state
+      - name: Health check Green slot
+        uses: ./.github/actions/health-check
+        with:
+          webapp_url: "${{ vars.WEBAPP_NAME }}-${{ vars.WEBAPP_SLOT_NAME }}"
+          expected_sha: ${{ steps.green.outputs.commit-sha }}
+
+      # Production has "Deny public" access restrictions; temporarily allow this runner so it can health-check Blue directly.
+      # Removed again in the final always() step (and by the next terraform apply if that step never runs).
+      - name: Allow runner IP through production access restrictions
+        run: |
+          RUNNER_IP=$(curl --proto "=https" --silent --fail https://api.ipify.org)
+          echo "Allowing runner IP ${RUNNER_IP}"
+          az webapp config access-restriction add \
+            --resource-group "${RESOURCE_GROUP}" \
+            --name "${WEBAPP_NAME}" \
+            --rule-name "${RUNNER_RULE_NAME}" \
+            --action Allow \
+            --ip-address "${RUNNER_IP}/32" \
+            --priority 100 \
+            --output none
+
+      # 4. Put Green's images onto the idle Blue slot
+      - name: Restore Main Container on Blue Slot
+        uses: ./.github/actions/update-sitecontainer
+        with:
+          subscription_id: ${{ env.SUBSCRIPTION_ID }}
+          resource_group: ${{ env.RESOURCE_GROUP }}
+          webapp_name: ${{ env.WEBAPP_NAME }}
+          container_name: ${{ env.CONTAINER_NAME }}
+          image: ${{ steps.green.outputs.main-image }}
+          is_main: "true"
+          target_port: "8080"
+          api_version: ${{ env.API_VERSION }}
+
+      - name: Restore OTel Sidecar on Blue Slot
+        uses: ./.github/actions/update-sitecontainer
+        with:
+          subscription_id: ${{ env.SUBSCRIPTION_ID }}
+          resource_group: ${{ env.RESOURCE_GROUP }}
+          webapp_name: ${{ env.WEBAPP_NAME }}
+          container_name: ${{ env.SIDECAR_CONTAINER_NAME }}
+          image: ${{ steps.green.outputs.sidecar-image }}
+          is_main: "false"
+          target_port: "4318"
+          api_version: ${{ env.API_VERSION }}
+
+      # 5. Wait until Blue is healthy and serving the same commit as Green
+      - name: Health check restored Blue slot
+        uses: ./.github/actions/health-check
+        with:
+          webapp_url: "${{ vars.WEBAPP_NAME }}"
+          routing_name: "self"
+          expected_sha: ${{ steps.green.outputs.commit-sha }}
+          max_attempts: "30"
+
+      # 6. Return 100% of live traffic to Blue (steady state)
+      - name: Route 100% traffic back to Blue (production)
+        run: |
+          az webapp traffic-routing clear \
+            --resource-group "${RESOURCE_GROUP}" \
+            --name "${WEBAPP_NAME}"
+
+      - name: Remove runner IP from production access restrictions
+        if: always()
+        run: |
+          az webapp config access-restriction remove \
+            --resource-group "${RESOURCE_GROUP}" \
+            --name "${WEBAPP_NAME}" \
+            --rule-name "${RUNNER_RULE_NAME}" \
+            --output none \
+            || echo "::warning::Could not remove access restriction ${RUNNER_RULE_NAME}; it will be removed by the next terraform apply"
