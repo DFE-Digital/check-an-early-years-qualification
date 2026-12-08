@@ -37,7 +37,7 @@ jobs:
       SIDECAR_CONTAINER_NAME: "otel-collector"
       SIDECAR_IMAGE: "ghcr.io/dfe-digital/early-years-qualification/otel-collector:v1"
       API_VERSION: "2024-11-01"
-      EXPECTED_SHA: ${{ needs.set-env.outputs.checked-out-sha }}
+      EXPECTED_SHA: ${{ inputs.checked-out-sha }}
       RUNNER_RULE_NAME: "gh-runner-${{ github.run_id }}"
       
     steps:
