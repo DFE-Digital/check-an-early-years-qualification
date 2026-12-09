@@ -124,7 +124,7 @@ test.describe('A spec used to validate variants for qualification results and â€
             selectedLevel: 0,
             expectedText: expectedTexts.before2014,
             // This page uses the static page inset text field rather than inset text inside the body content
-            insetTextSelector: "#static-page-inset-text"
+            //insetTextSelector: "#static-page-inset-text"
         }),
 
         // Between 1 September 2014 and 31 March 2019
