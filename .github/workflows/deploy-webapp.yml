@@ -25,6 +25,9 @@ jobs:
     timeout-minutes: 45
     name: Deploy to ${{ inputs.environment }}
     environment: ${{ inputs.environment }}
+    concurrency:
+      group: webapp-deploy-${{ inputs.environment }}
+      cancel-in-progress: false
     permissions:
       id-token: write
       contents: read
@@ -221,7 +224,7 @@ jobs:
           target_port: "4318"
           api_version: ${{ env.API_VERSION }}
 
-      # 6. Wait for Blue's new containers to warm up before returning traffic
+      # 6. Wait for Blue's new containers to warm up and run smoke tests before returning traffic
       - name: Health check synced Blue slot
         uses: ./.github/actions/health-check
         with:
@@ -229,6 +232,13 @@ jobs:
           routing_name: "self"
           expected_sha: ${{ env.EXPECTED_SHA }}
           max_attempts: "30"
+          
+      - name: Run Playwright smoke tests against Blue slot
+        uses: ./.github/actions/run-playwright-tests
+        with:
+          webapp_url: "${{ vars.WEBAPP_NAME }}-${{ vars.WEBAPP_SLOT_NAME }}.azurewebsites.net"
+          auth_secret: ${{ secrets.WEBAPP_E2E_ACCESS_KEY }}
+          test_type: "smoke"
 
       # 7. Return 100% of live traffic back to Blue (steady state)
       - name: Route 100% traffic back to Blue (production)
