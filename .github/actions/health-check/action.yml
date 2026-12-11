@@ -5,6 +5,19 @@ inputs:
   webapp_url:
     required: true
     type: string
+  routing_name:
+    required: false
+    default: ""
+    type: string
+  expected_sha:
+    description: When set, the check only passes once the commitSha returned in the /health response body matches this value (i.e. the new container is the one serving requests)
+    required: false
+    default: ""
+    type: string
+  max_attempts:
+    required: false
+    default: "5"
+    type: string
 
 runs:
   using: composite
@@ -14,27 +27,44 @@ runs:
       shell: bash
       env:
         WEBAPP_URL: ${{ inputs.webapp_url }}
+        ROUTING_NAME: ${{ inputs.routing_name }}
+        EXPECTED_SHA: ${{ inputs.expected_sha }}
+        MAX_ATTEMPTS: ${{ inputs.max_attempts }}
       run: |
         attempt_counter=0
-        max_attempts=5
+        max_attempts=${MAX_ATTEMPTS}
+        body_file=$(mktemp)
+
+        # Setting the routing name forces Azure to bypass the primary slot and route directly to the secondary slot
+        TARGET_URL="https://${WEBAPP_URL}.azurewebsites.net/health"
+        if [[ -n "$ROUTING_NAME" ]]; then
+          TARGET_URL="${TARGET_URL}?x-ms-routing-name=${ROUTING_NAME}"
+        fi
+
+        echo "Checking health at: ${TARGET_URL}"
+        if [[ -n "$EXPECTED_SHA" ]]; then
+          echo "Waiting for commit SHA: ${EXPECTED_SHA}"
+        fi
 
         until [ ${attempt_counter} -eq ${max_attempts} ]; do
-          status_code=$(curl --output /dev/null --silent -w '%{http_code}' "https://${WEBAPP_URL}.azurewebsites.net/health")
+          status_code=$(curl --proto "=https" --location --output "$body_file" --silent -w '%{http_code}' "$TARGET_URL")
+          # /health returns {"commitSha":"<sha>"}; tolerate an empty or non-JSON body (e.g. an old image or an error page)
+          served_sha=$(jq -r '.commitSha // empty' "$body_file" 2>/dev/null || true)
 
-          echo "Response status code: $status_code"
-            
-          if [[ "$status_code" -eq 200 ]]; then
+          echo "Response status code: $status_code, commit SHA: <none>"
+
+          if [[ "$status_code" -eq 200 && ( -z "$EXPECTED_SHA" || "$served_sha" == "$EXPECTED_SHA" ) ]]; then
             echo "Success"
             exit 0
           else
             attempt_counter=$((attempt_counter + 1))
-            
-          if [ ${attempt_counter} -eq ${max_attempts} ]; then
-            echo "Max attempts reached. Failed!"
-            exit 1
-          fi
 
-          echo "Current retry count: $attempt_counter"
+            if [ ${attempt_counter} -eq ${max_attempts} ]; then
+              echo "Max attempts reached. Failed!"
+              exit 1
+            fi
+
+            echo "Current retry count: $attempt_counter"
             sleep 20s
           fi
         done

@@ -7,11 +7,11 @@ terraform {
     }
     azapi = {
       source  = "azure/azapi"
-      version = ">= 2.12.0"
+      version = "= 2.12.0"
     }
   }
 
-  required_version = ">= 1.10.5"
+  required_version = "= 1.10.5"
 
   backend "azurerm" {
     use_oidc = true

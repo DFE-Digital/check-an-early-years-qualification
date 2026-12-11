@@ -1,0 +1,52 @@
+name: Main build & deploy 
+
+on:
+  workflow_dispatch:
+    
+jobs:
+  
+  set-env:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-22.04
+    name: Set Environment Values
+    outputs:
+      branch: ${{ steps.var.outputs.branch }}
+      checked-out-sha: ${{ steps.var.outputs.checked-out-sha }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.ref }}
+
+      - id: var
+        run: |
+          GIT_BRANCH=${GITHUB_BASE_REF:-${GITHUB_REF#refs/heads/}}
+          CHECKED_OUT_SHA="$(git log -1 '--format=format:%H')"
+          echo "branch=$GIT_BRANCH" >> $GITHUB_OUTPUT
+          echo "checked-out-sha=${CHECKED_OUT_SHA}" >> $GITHUB_OUTPUT
+
+  create-and-publish-image:
+    if: github.ref == 'refs/heads/main'
+    needs: set-env
+    name: Create & Publish Image
+    uses: ./.github/workflows/build-image.yml
+    secrets: inherit
+    permissions:
+      packages: write
+    with:
+      branch: ${{ needs.set-env.outputs.branch }}
+      checked-out-sha: ${{ needs.set-env.outputs.checked-out-sha }}
+
+  deploy-to-production:
+    if: github.ref == 'refs/heads/main'
+    needs: [set-env, create-and-publish-image]
+    name: Deploy to production
+    uses: ./.github/workflows/deploy-webapp.yml
+    secrets: inherit
+    permissions:
+      id-token: write
+      contents: read
+    with:
+      environment: production
+      checked-out-sha: ${{ needs.set-env.outputs.checked-out-sha }}
+      main-image: ${{ needs.create-and-publish-image.outputs.dockerImageTag }}
+      run-validation-tests: false
