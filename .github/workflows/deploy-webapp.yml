@@ -267,18 +267,26 @@ jobs:
             --name "${WEBAPP_NAME}" \
             --distribution "${GREEN_SLOT}=100"
 
-      # 9b. Surface exact traffic state whenever a failure happens while traffic is on Green
-      - name: Report degraded slot state
-        if: failure() && (steps.route_to_green.outcome == 'success' || steps.routing_state.outputs.routed_to_green == 'true')
+      # Report current routing without assuming either slot is healthy.
+      - name: Report deployment failure state
+        if: failure()
         run: |
+          if GREEN_PCT=$(az webapp traffic-routing show \
+            --resource-group "${RESOURCE_GROUP}" \
+            --name "${WEBAPP_NAME}" \
+            --query "[?name=='${GREEN_SLOT}'].reroutePercentage | [0]" \
+            --output tsv); then
+            GREEN_ALLOCATION="${GREEN_PCT:-0}%"
+          else
+            GREEN_ALLOCATION="unknown (routing query failed)"
+          fi
           {
-            echo "### Deployment failed while live traffic is routed to Green"
+            echo "### Deployment failed"
             echo "- **Environment:** \`${{ inputs.environment }}\`"
-            echo "- **Live traffic:** 100% on \`${GREEN_SLOT}\` (verified healthy)"
-            echo "- **Blue slot:** Unverified or unhealthy"
-            echo "- **Next step:** Inspect Blue container logs, fix if needed, and re-run this workflow (it will automatically enter recovery mode and deploy directly to Blue)."
+            echo "- **Current Green traffic allocation:** \`${GREEN_ALLOCATION}\`"
+            echo "- **Next step:** Inspect routing and slot health before changing traffic or re-running. Recovery mode is used only when Green receives 100% traffic and Blue fails its pre-flight health check."
           } >> "$GITHUB_STEP_SUMMARY"
-          echo "::error::Live traffic is pinned to Green (${GREEN_SLOT}). Do not manually clear traffic routing until Blue is healthy."
+          echo "::error::Deployment failed. Check current routing and slot health before changing traffic."
           
       - name: Remove runner IP from production access restrictions
         if: always()
