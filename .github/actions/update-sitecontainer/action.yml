@@ -1,0 +1,78 @@
+name: Update SiteContainer
+description: Safely updates an Azure App Service SiteContainer image while preserving existing properties
+inputs:
+  subscription_id:
+    required: true
+  resource_group:
+    required: true
+  webapp_name:
+    required: true
+  slot_name:
+    required: false
+    default: ""
+  container_name:
+    required: true
+  image:
+    required: true
+  is_main:
+    required: true
+  target_port:
+    required: true
+  api_version:
+    required: false
+    default: "2024-11-01"
+
+runs:
+  using: "composite"
+  steps:
+    - name: Update ${{ inputs.container_name }}
+      shell: bash
+      run: |
+        set -euo pipefail
+        SCOPE=""
+        if [[ -n "${{ inputs.slot_name }}" ]]; then
+          SCOPE="/slots/${{ inputs.slot_name }}"
+        fi
+
+        URI="https://management.azure.com/subscriptions/${{ inputs.subscription_id }}/resourceGroups/${{ inputs.resource_group }}/providers/Microsoft.Web/sites/${{ inputs.webapp_name }}${SCOPE}/sitecontainers/${{ inputs.container_name }}?api-version=${{ inputs.api_version }}"
+
+        # Capture stderr/stdout separately so real auth/network errors fail loudly
+        set +e
+        RESPONSE=$(az rest --method GET --uri "$URI" --output json 2>&1)
+        EXIT_CODE=$?
+        set -e
+
+        if [[ $EXIT_CODE -ne 0 ]]; then
+          if echo "$RESPONSE" | grep -qiE "ResourceNotFound|NotFound|404"; then
+            echo "Container ${{ inputs.container_name }} not found; initializing new resource."
+            RESPONSE='{"properties":{}}'
+          else
+            echo "::error::Failed to read existing sitecontainer config: $RESPONSE"
+            exit $EXIT_CODE
+          fi
+        fi
+
+        # Skip PUT if image, isMain, and targetPort are already identical
+        CURRENT_IMG=$(echo "$RESPONSE" | jq -r '.properties.image // ""')
+        CURRENT_MAIN=$(echo "$RESPONSE" | jq -r '.properties.isMain // ""')
+        CURRENT_PORT=$(echo "$RESPONSE" | jq -r '.properties.targetPort // ""')
+
+        if [[ "$CURRENT_IMG" == "${{ inputs.image }}" && "$CURRENT_MAIN" == "${{ inputs.is_main }}" && "$CURRENT_PORT" == "${{ inputs.target_port }}" ]]; then
+          echo "No changes detected for ${{ inputs.container_name }} (${{ inputs.image }}); skipping PUT."
+          exit 0
+        fi
+
+        # Strip read-only ARM properties before merging updates
+        BODY=$(echo "$RESPONSE" | jq \
+          --arg img "${{ inputs.image }}" \
+          --argjson main ${{ inputs.is_main }} \
+          --arg port "${{ inputs.target_port }}" \
+          '{
+            properties: (
+              (.properties // {} | del(.provisioningState, .createdTime, .lastModifiedTime))
+              + {image: $img, isMain: $main, targetPort: $port}
+            )
+          }')
+
+        echo "Updating ${{ inputs.container_name }} -> ${{ inputs.image }}"
+        az rest --method PUT --uri "$URI" --headers "Content-Type=application/json" --body "$BODY" --output none

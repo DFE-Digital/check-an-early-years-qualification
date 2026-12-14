@@ -60,11 +60,6 @@ resource "azurerm_linux_web_app" "webapp" {
     ip_restriction_default_action     = "Allow"
     scm_ip_restriction_default_action = "Allow"
 
-    application_stack {
-      docker_image_name   = "${var.webapp_docker_image}:${var.webapp_docker_image_tag}"
-      docker_registry_url = var.webapp_docker_registry_url
-    }
-
     dynamic "ip_restriction" {
       # Deploy App Gateway rules only to the Test and Production subscription
       for_each = var.environment != "development" ? [1] : []
@@ -149,11 +144,6 @@ resource "azurerm_linux_web_app_slot" "webapp_slot" {
     vnet_route_all_enabled            = true
     ip_restriction_default_action     = "Allow"
     scm_ip_restriction_default_action = "Allow"
-
-    application_stack {
-      docker_image_name   = "${var.webapp_docker_image}:${var.webapp_docker_image_tag}"
-      docker_registry_url = var.webapp_docker_registry_url
-    }
   }
 
   logs {
@@ -462,6 +452,20 @@ resource "azapi_update_resource" "enable_sidecar" {
   }
 }
 
+resource "azapi_update_resource" "enable_sidecar_slot" {
+  count = var.environment != "development" ? 1 : 0
+
+  resource_id = azurerm_linux_web_app_slot.webapp_slot[0].id
+  type        = "Microsoft.Web/sites/slots@2024-04-01"
+  body = {
+    properties = {
+      siteConfig = {
+        linuxFxVersion = "SITECONTAINERS"
+      }
+    }
+  }
+}
+
 resource "azapi_resource" "webapp_container" {
   depends_on = [azapi_update_resource.enable_sidecar]
   type       = "Microsoft.Web/sites/sitecontainers@2024-04-01"
@@ -483,12 +487,52 @@ resource "azapi_resource" "webapp_container" {
   }
 }
 
+resource "azapi_resource" "webapp_container_slot" {
+  count = var.environment != "development" ? 1 : 0
+
+  depends_on = [azapi_update_resource.enable_sidecar_slot]
+  type       = "Microsoft.Web/sites/slots/sitecontainers@2024-04-01"
+  parent_id  = azurerm_linux_web_app_slot.webapp_slot[0].id
+  name       = "early-years-qualification"
+
+  body = {
+    properties = {
+      image      = "${var.webapp_docker_image}:${var.webapp_docker_image_tag}"
+      isMain     = true
+      targetPort = "8080"
+    }
+  }
+
+  lifecycle {
+    ignore_changes = [
+      body
+    ]
+  }
+}
+
 resource "azapi_resource" "otel_collector" {
   depends_on = [azapi_update_resource.enable_sidecar]
   type       = "Microsoft.Web/sites/sitecontainers@2024-04-01"
   parent_id  = azurerm_linux_web_app.webapp.id
   name       = "otel-collector"
   # https://learn.microsoft.com/en-us/rest/api/appservice/web-apps/create-or-update-site-container?view=rest-appservice-2024-04-01#request-body
+  body = {
+    properties = {
+      image      = "ghcr.io/dfe-digital/early-years-qualification/otel-collector:v1"
+      isMain     = false
+      targetPort = "4318"
+    }
+  }
+}
+
+resource "azapi_resource" "otel_collector_slot" {
+  count = var.environment != "development" ? 1 : 0
+
+  depends_on = [azapi_update_resource.enable_sidecar_slot]
+  type       = "Microsoft.Web/sites/slots/sitecontainers@2024-04-01"
+  parent_id  = azurerm_linux_web_app_slot.webapp_slot[0].id
+  name       = "otel-collector"
+
   body = {
     properties = {
       image      = "ghcr.io/dfe-digital/early-years-qualification/otel-collector:v1"
