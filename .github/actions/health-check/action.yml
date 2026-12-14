@@ -51,7 +51,7 @@ runs:
           # /health returns {"commitSha":"<sha>"}; tolerate an empty or non-JSON body (e.g. an old image or an error page)
           served_sha=$(jq -r '.commitSha // empty' "$body_file" 2>/dev/null || true)
 
-          echo "Response status code: $status_code, commit SHA: <none>"
+          echo "Response status code: $status_code, commit SHA: $served_sha"
 
           if [[ "$status_code" -eq 200 && ( -z "$EXPECTED_SHA" || "$served_sha" == "$EXPECTED_SHA" ) ]]; then
             echo "Success"
