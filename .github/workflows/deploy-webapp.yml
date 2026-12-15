@@ -162,6 +162,7 @@ jobs:
         with:
           webapp_url: "${{ vars.WEBAPP_NAME }}-${{ vars.WEBAPP_SLOT_NAME }}"
           expected_sha: ${{ env.EXPECTED_SHA }}
+          routing_name: "self"
           max_attempts: "30"
 
       - name: Install Playwright
@@ -236,7 +237,7 @@ jobs:
       - name: Run Playwright smoke tests against Blue slot
         uses: ./.github/actions/run-playwright-tests
         with:
-          webapp_url: "${{ vars.WEBAPP_NAME }}-${{ vars.WEBAPP_SLOT_NAME }}.azurewebsites.net"
+          webapp_url: "${{ vars.WEBAPP_NAME }}.azurewebsites.net"
           auth_secret: ${{ secrets.WEBAPP_E2E_ACCESS_KEY }}
           test_type: "smoke"
 
