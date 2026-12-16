@@ -647,3 +647,49 @@ ol.govuk-list.govuk-list--number ol.govuk-list.govuk-list--number {
 .back-to-top__icon {
     flex-shrink: 0;
 }
+
+.contents-list__title {
+    margin: 0;
+}
+
+.contents-list__list {
+    margin: 0;
+    padding: 0;
+    list-style-type: none;
+}
+
+.contents-list__list-item {
+    padding-top: 10px;
+    list-style-type: none;
+}
+
+@media (min-width: 40.0625em) {
+    .contents-list__list-item {
+        padding-top: 15px;
+    }
+}
+
+.contents-list__list-item--dashed {
+    position: relative;
+    padding-left: 25px;
+    padding-right: 25px;
+}
+
+.contents-list__list-item--dashed .contents-list__list-item-dash::before {
+    content: "\2014";
+    position: absolute;
+    left: 0;
+    width: 20px;
+    overflow: hidden;
+}
+
+@media print {
+    .contents-list__list {
+        padding-left: 0;
+        margin-left: 0;
+    }
+}
+
+#static-page-body h2[id] {
+    scroll-margin-top: 15px;
+}

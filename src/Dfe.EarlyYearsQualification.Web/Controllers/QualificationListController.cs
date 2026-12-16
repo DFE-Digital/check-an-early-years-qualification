@@ -34,11 +34,9 @@ public class QualificationListController(
     [HttpGet("download")]
     public async Task<IActionResult> Download()
     {
-        var environment = environmentService.GetEnvironment();
-
-        var (fileContents, fileName) = await qualificationDownloadService.GetEyqlDownload(environment);
-        if (fileContents.Length != 0) 
-            return File(fileContents, "text/csv", fileName);
+        var fileContents = await qualificationDownloadService.GetEyqlDataForDownload();
+        if (fileContents is not null && fileContents.Length != 0) 
+            return File(fileContents, "text/csv", "Early-Years-Qualifications-List.csv");
         
         logger.LogError("Null or empty EYQL content returned");
         return RedirectToAction("Index", "Error");

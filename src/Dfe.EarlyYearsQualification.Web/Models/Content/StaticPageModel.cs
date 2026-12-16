@@ -13,4 +13,8 @@ public class StaticPageModel
     public bool IsIndexable { get; init; }
 
     public BackToTopButtonModel? BackToTopButton { get; init; }
+
+    public List<ContentsListItemModel> ContentsList { get; init; } = [];
+
+    public string InsetTextContent { get; init; } = string.Empty;
 }

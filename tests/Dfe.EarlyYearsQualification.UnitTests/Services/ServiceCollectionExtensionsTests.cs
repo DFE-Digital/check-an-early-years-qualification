@@ -111,8 +111,6 @@ public class ServiceCollectionExtensionsTests
 
         VerifyService<HtmlRenderer, HtmlRenderer>(services, ServiceLifetime.Transient);
         
-        VerifyService<IContentfulManagementClient, ContentfulManagementClient>(services, ServiceLifetime.Transient);
-        
         VerifyService<IContentfulClient, ContentfulClient>(services, ServiceLifetime.Scoped, Clients.ContentfulDefaultClient);
         
         VerifyService<IContentfulClient, ContentfulClient>(services, ServiceLifetime.Scoped, Clients.ContentfulDeliveryClientNoCache);

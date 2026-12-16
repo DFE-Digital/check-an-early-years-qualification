@@ -1,30 +1,40 @@
-name: Release build & deploy 
+name: Release build & deploy
 
 on:
   workflow_dispatch:
-    
+
+permissions: {}
+
+concurrency:
+  group: release-deploy
+  cancel-in-progress: false
+
 jobs:
-  
   set-env:
-    runs-on: ubuntu-22.04
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
     name: Set Environment Values
+    permissions:
+      contents: read
     outputs:
       branch: ${{ steps.var.outputs.branch }}
       checked-out-sha: ${{ steps.var.outputs.checked-out-sha }}
     steps:
-      - uses: actions/checkout@v7
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           ref: ${{ github.ref }}
 
       - id: var
+        name: Capture branch and commit SHA
         run: |
           GIT_BRANCH=${GITHUB_BASE_REF:-${GITHUB_REF#refs/heads/}}
           CHECKED_OUT_SHA="$(git log -1 '--format=format:%H')"
-          echo "branch=$GIT_BRANCH" >> $GITHUB_OUTPUT
-          echo "checked-out-sha=${CHECKED_OUT_SHA}" >> $GITHUB_OUTPUT
+          echo "branch=${GIT_BRANCH}" >> "$GITHUB_OUTPUT"
+          echo "checked-out-sha=${CHECKED_OUT_SHA}" >> "$GITHUB_OUTPUT"
 
   create-and-publish-image:
-    needs: set-env
+    needs: [set-env]
     name: Create & Publish Image
     uses: ./.github/workflows/build-image.yml
     secrets: inherit
@@ -35,161 +45,29 @@ jobs:
       checked-out-sha: ${{ needs.set-env.outputs.checked-out-sha }}
 
   deploy-to-staging:
-    runs-on: ubuntu-22.04
-    needs: [create-and-publish-image]
+    needs: [set-env, create-and-publish-image]
     name: Deploy to staging
-    environment: staging
-    # Permissions for OIDC authentication
+    uses: ./.github/workflows/deploy-webapp.yml
+    secrets: inherit
     permissions:
       id-token: write
-      contents: write
-      issues: write
-    steps:
-      - name: Check out repository
-        uses: actions/checkout@v7
-
-      # Login to Azure using OIDC
-      - name: Login to Azure CLI
-        uses: azure/login@532459ea530d8321f2fb9bb10d1e0bcf23869a43 # v3.0.0
-        with:
-          client-id: ${{ secrets.AZURE_CLIENT_ID }}
-          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
-          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
-          
-      - name: Configure Main Container for App Service Slot
-        env:
-          SUBSCRIPTION_ID: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
-        run: |
-          RESOURCE_GROUP=${{ vars.RESOURCE_NAME_PREFIX }}-rg
-          WEBAPP_NAME=${{ vars.WEBAPP_NAME }}
-          SLOT_NAME=${{ vars.WEBAPP_SLOT_NAME }}
-          CONTAINER_NAME="early-years-qualification"
-          MAIN_IMAGE=${{ needs.create-and-publish-image.outputs.dockerImageTag }}
-          SIDECAR_CONTAINER_NAME="otel-collector"
-          SIDECAR_IMAGE="ghcr.io/dfe-digital/early-years-qualification/otel-collector:v1"
-
-          az rest --method PUT \
-          --uri "/subscriptions/$SUBSCRIPTION_ID/resourceGroups/${RESOURCE_GROUP}/providers/Microsoft.Web/sites/${WEBAPP_NAME}/slots/${SLOT_NAME}/sitecontainers/${CONTAINER_NAME}?api-version=2023-12-01" \
-          --body "{
-            \"properties\": {
-              \"image\": \"$MAIN_IMAGE\",
-              \"isMain\": true,
-              \"targetPort\": \"8080\"
-            }
-          }"
-          
-          az rest --method PUT \
-          --uri "/subscriptions/$SUBSCRIPTION_ID/resourceGroups/${RESOURCE_GROUP}/providers/Microsoft.Web/sites/${WEBAPP_NAME}/slots/${SLOT_NAME}/sitecontainers/${SIDECAR_CONTAINER_NAME}?api-version=2023-12-01" \
-          --body "{
-            \"properties\": {
-              \"image\": \"$SIDECAR_IMAGE\",
-              \"isMain\": false,
-              \"targetPort\": \"4318\"
-            }
-          }"
-
-      # Make a request to the health check endpoint
-      - name: Make request to health check endpoint 
-        uses: ./.github/actions/health-check
-        with:
-          webapp_url: "${{ vars.WEBAPP_NAME }}-${{ vars.WEBAPP_SLOT_NAME }}"
-      
-      - name: Install playwright
-        uses: ./.github/actions/install-playwright
-              
-      # Run smoke test
-      - name: Run Playwright smoke tests against slot
-        uses: ./.github/actions/run-playwright-tests
-        with:
-          webapp_url: "${{ vars.WEBAPP_NAME }}-${{ vars.WEBAPP_SLOT_NAME }}.azurewebsites.net"
-          auth_secret: ${{ secrets.WEBAPP_E2E_ACCESS_KEY }}
-          test_type: 'smoke'
-          
-      # Run validation checks
-      - name: Run Playwright validation tests against slot
-        uses: ./.github/actions/run-playwright-tests
-        with:
-          webapp_url: "${{ vars.WEBAPP_NAME }}-${{ vars.WEBAPP_SLOT_NAME }}.azurewebsites.net"
-          auth_secret: ${{ secrets.WEBAPP_E2E_ACCESS_KEY }}
-          test_type: "validation"
-     
-      # Swap the slots
-      - name: Swap to the production slot
-        run: |
-          az webapp deployment slot swap --resource-group ${{ vars.RESOURCE_NAME_PREFIX }}-rg --name ${{ vars.WEBAPP_NAME }} --slot ${{ vars.WEBAPP_SLOT_NAME }} --target-slot production
+      contents: read
+    with:
+      environment: staging
+      checked-out-sha: ${{ needs.set-env.outputs.checked-out-sha }}
+      main-image: ${{ needs.create-and-publish-image.outputs.dockerImageTag }}
+      run-validation-tests: true
 
   deploy-to-production:
-    runs-on: ubuntu-22.04
-    needs: [create-and-publish-image, deploy-to-staging]
+    needs: [set-env, create-and-publish-image, deploy-to-staging]
     name: Deploy to production
-    environment: production
-    # Permissions for OIDC authentication
+    uses: ./.github/workflows/deploy-webapp.yml
+    secrets: inherit
     permissions:
       id-token: write
-      contents: write
-      issues: write
-    steps:
-      - name: Check out repository
-        uses: actions/checkout@v7
-
-      # Login to Azure using OIDC
-      - name: Login to Azure CLI
-        uses: azure/login@532459ea530d8321f2fb9bb10d1e0bcf23869a43 # v3.0.0
-        with:
-          client-id: ${{ secrets.AZURE_CLIENT_ID }}
-          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
-          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
-
-      - name: Configure Main Container for App Service Slot
-        env:
-          SUBSCRIPTION_ID: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
-        run: |
-          RESOURCE_GROUP=${{ vars.RESOURCE_NAME_PREFIX }}-rg
-          WEBAPP_NAME=${{ vars.WEBAPP_NAME }}
-          SLOT_NAME=${{ vars.WEBAPP_SLOT_NAME }}
-          CONTAINER_NAME="early-years-qualification"
-          MAIN_IMAGE=${{ needs.create-and-publish-image.outputs.dockerImageTag }}
-          SIDECAR_CONTAINER_NAME="otel-collector"
-          SIDECAR_IMAGE="ghcr.io/dfe-digital/early-years-qualification/otel-collector:v1"
-
-          az rest --method PUT \
-          --uri "/subscriptions/$SUBSCRIPTION_ID/resourceGroups/${RESOURCE_GROUP}/providers/Microsoft.Web/sites/${WEBAPP_NAME}/slots/${SLOT_NAME}/sitecontainers/${CONTAINER_NAME}?api-version=2023-12-01" \
-          --body "{
-            \"properties\": {
-              \"image\": \"$MAIN_IMAGE\",
-              \"isMain\": true,
-              \"targetPort\": \"8080\"
-            }
-          }"
-          
-          az rest --method PUT \
-          --uri "/subscriptions/$SUBSCRIPTION_ID/resourceGroups/${RESOURCE_GROUP}/providers/Microsoft.Web/sites/${WEBAPP_NAME}/slots/${SLOT_NAME}/sitecontainers/${SIDECAR_CONTAINER_NAME}?api-version=2023-12-01" \
-          --body "{
-            \"properties\": {
-              \"image\": \"$SIDECAR_IMAGE\",
-              \"isMain\": false,
-              \"targetPort\": \"4318\"
-            }
-          }"
-
-      # Make a request to the health check endpoint
-      - name: Make request to health check endpoint 
-        uses: ./.github/actions/health-check
-        with:
-          webapp_url: "${{ vars.WEBAPP_NAME }}-${{ vars.WEBAPP_SLOT_NAME }}"
-
-      - name: Install playwright
-        uses: ./.github/actions/install-playwright         
-        
-      # Run smoke test          
-      - name: Run Playwright smoke tests against slot
-        uses: ./.github/actions/run-playwright-tests
-        with:
-          webapp_url: "${{ vars.WEBAPP_NAME }}-${{ vars.WEBAPP_SLOT_NAME }}.azurewebsites.net"
-          auth_secret: ${{ secrets.WEBAPP_E2E_ACCESS_KEY }}
-          test_type: 'smoke'
-      
-      # Swap the slots
-      - name: Swap to the production slot
-        run: |
-          az webapp deployment slot swap --resource-group ${{ vars.RESOURCE_NAME_PREFIX }}-rg --name ${{ vars.WEBAPP_NAME }} --slot ${{ vars.WEBAPP_SLOT_NAME }} --target-slot production
+      contents: read
+    with:
+      environment: production
+      checked-out-sha: ${{ needs.set-env.outputs.checked-out-sha }}
+      main-image: ${{ needs.create-and-publish-image.outputs.dockerImageTag }}
+      run-validation-tests: false

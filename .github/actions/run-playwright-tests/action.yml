@@ -17,7 +17,7 @@ runs:
     - name: Run Playwright tests
       shell: bash
       env:
-        WEBAPP_URL: ${{ inputs.webapp_url }}
+        WEBAPP_URL: ${{ inputs.webapp_url }}?x-ms-routing-name=self
         AUTH_SECRET: ${{ inputs.auth_secret }}
         TEST_TYPE: ${{ inputs.test_type }}
       working-directory: ./tests/Dfe.EarlyYearsQualification.E2ETests

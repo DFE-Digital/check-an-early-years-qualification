@@ -51,6 +51,22 @@ public static class ContentfulContentHelper
                };
     }
 
+    public static EntryStructure EmbeddedParagraphWithHeading(string heading, string headingId, string text)
+    {
+        return new EntryStructure
+               {
+                   Data = new EntryStructureData
+                          {
+                              Target = new EmbeddedParagraph
+                                       {
+                                           Heading = heading,
+                                           HeadingId = headingId,
+                                           Content = Paragraph(text)
+                                       }
+                          }
+               };
+    }
+
     public static Document Link(string text, string href)
     {
         return new Document
