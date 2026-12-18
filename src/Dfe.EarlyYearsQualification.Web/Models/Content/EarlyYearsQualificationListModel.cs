@@ -63,6 +63,8 @@ public class EarlyYearsQualificationListModel
 
     public string NationHeading { get; init; } = string.Empty;
 
+    public string QualificationStatusHeading { get; init; } = string.Empty;
+
     public string ApplyFiltersButtonContent { get; init; } = string.Empty;
 
     public string ClearFiltersLinkLabel { get; init; } = string.Empty;
@@ -76,6 +78,8 @@ public class EarlyYearsQualificationListModel
 
     public List<IOptionItemModel> NationFilters { get; set; } = [];
 
+    public List<IOptionItemModel> QualificationStatusFilters { get; set; } = [];
+
     public string QualificationLevelFilter { get; set; } = string.Empty;
 
     public string QualificationStartDateFilter { get; set; } = string.Empty;
@@ -84,9 +88,13 @@ public class EarlyYearsQualificationListModel
 
     public string SearchTermFilter { get; set; } = string.Empty;
 
+    public string QualificationStatusFilter { get; set; } = string.Empty;
+
     public string SelectedNationFilterLabel { get; init; } = string.Empty;
 
     public string SelectedStartDateFilterLabel { get; init; } = string.Empty;
+
+    public string SelectedQualificationStatusFilterLabel { get; init; } = string.Empty;
 
     public bool HasFilters
     {
@@ -95,7 +103,8 @@ public class EarlyYearsQualificationListModel
             return !string.IsNullOrWhiteSpace(SearchTermFilter) ||
                    !string.IsNullOrWhiteSpace(QualificationStartDateFilter) ||
                    !string.IsNullOrWhiteSpace(QualificationLevelFilter) ||
-                   !string.IsNullOrWhiteSpace(NationFilter);
+                   !string.IsNullOrWhiteSpace(NationFilter) ||
+                   !string.IsNullOrWhiteSpace(QualificationStatusFilter);
         }
     }
 
