@@ -152,6 +152,44 @@ public class WebViewMapperTests
     }
 
     [TestMethod]
+    public async Task Map_WithQualificationStatusFilter_MapsHeadingOptionsAndSelectedLabel()
+    {
+        var content = CreateContent();
+        var mockContentParser = CreateContentParser();
+
+        var mapper = new WebViewMapper(mockContentParser.Object);
+
+        var result = await mapper.Map(content,
+                                      new WebViewFilters { QualificationStatus = "approved-to-start-now" },
+                                      [], true);
+
+        result.QualificationStatusHeading.Should().Be("Qualification status");
+        result.QualificationStatusFilters.Should().ContainSingle();
+        result.QualificationStatusFilters[0].Should().BeEquivalentTo(new OptionModel
+                                                                     {
+                                                                         Label = "Approved to start now",
+                                                                         Value = "approved-to-start-now"
+                                                                     });
+        result.QualificationStatusFilter.Should().Be("approved-to-start-now");
+        result.SelectedQualificationStatusFilterLabel.Should().Be("Approved to start now");
+        result.HasFilters.Should().BeTrue();
+    }
+
+    [TestMethod]
+    public async Task Map_WithoutQualificationStatusFilter_SelectedLabelIsEmpty()
+    {
+        var content = CreateContent();
+        var mockContentParser = CreateContentParser();
+
+        var mapper = new WebViewMapper(mockContentParser.Object);
+
+        var result = await mapper.Map(content, new WebViewFilters(), [], true);
+
+        result.QualificationStatusFilter.Should().BeEmpty();
+        result.SelectedQualificationStatusFilterLabel.Should().BeEmpty();
+    }
+
+    [TestMethod]
     public async Task Map_WhenQualificationContainsMissingValues_UsesFallbackValues()
     {
         var content = CreateContent();
@@ -287,6 +325,15 @@ public class WebViewMapperTests
                        {
                            Label = "Level 3",
                            Value = "level-3"
+                       }
+                   ],
+                   QualificationStatusHeading = "Qualification status",
+                   QualificationStatusFilters =
+                   [
+                       new Option
+                       {
+                           Label = "Approved to start now",
+                           Value = "approved-to-start-now"
                        }
                    ],
                    MultipleQualificationsFoundText = "qualifications found",

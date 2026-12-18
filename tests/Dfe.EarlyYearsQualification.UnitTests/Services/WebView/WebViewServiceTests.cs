@@ -1,6 +1,9 @@
 ﻿using Dfe.EarlyYearsQualification.Content.Entities;
 using Dfe.EarlyYearsQualification.Content.Services.Entities;
 using Dfe.EarlyYearsQualification.Content.Services.Interfaces;
+using Dfe.EarlyYearsQualification.Content.Validators;
+using Dfe.EarlyYearsQualification.Web.Constants;
+using Dfe.EarlyYearsQualification.Web.Services.DatesAndTimes;
 using Dfe.EarlyYearsQualification.Web.Mappers.Interfaces;
 using Dfe.EarlyYearsQualification.Web.Models.Content;
 using Dfe.EarlyYearsQualification.Web.Services.UserJourneyCookieService;
@@ -27,7 +30,9 @@ public class WebViewServiceTests
             mockContentService.Object,
             mockWebViewPageMapper.Object,
             mockUserJourneyCookieService.Object,
-            mockQualificationsRepository.Object);
+            mockQualificationsRepository.Object,
+            new Mock<IDateValidator>().Object,
+            new Mock<IDateTimeAdapter>().Object);
 
         // Act
         var result = await service.GetWebViewPage();
@@ -52,7 +57,9 @@ public class WebViewServiceTests
             mockContentService.Object,
             mockWebViewPageMapper.Object,
             mockUserJourneyCookieService.Object,
-            mockQualificationsRepository.Object);
+            mockQualificationsRepository.Object,
+            new Mock<IDateValidator>().Object,
+            new Mock<IDateTimeAdapter>().Object);
 
         // Act
         var result = await service.GetWebViewPage();
@@ -106,7 +113,9 @@ public class WebViewServiceTests
             mockContentService.Object,
             mockWebViewPageMapper.Object,
             mockUserJourneyCookieService.Object,
-            mockQualificationsRepository.Object);
+            mockQualificationsRepository.Object,
+            new Mock<IDateValidator>().Object,
+            new Mock<IDateTimeAdapter>().Object);
 
         // Act
         var result = await service.MapWebViewPageContentToViewModelAsync(content, isProductionEnvironment);
@@ -148,7 +157,9 @@ public class WebViewServiceTests
             mockContentService.Object,
             mockWebViewPageMapper.Object,
             mockUserJourneyCookieService.Object,
-            mockQualificationsRepository.Object);
+            mockQualificationsRepository.Object,
+            new Mock<IDateValidator>().Object,
+            new Mock<IDateTimeAdapter>().Object);
 
         // Act
         var result = await service.GetQualifications(filters);
@@ -189,7 +200,9 @@ public class WebViewServiceTests
             mockContentService.Object,
             mockWebViewPageMapper.Object,
             mockUserJourneyCookieService.Object,
-            mockQualificationsRepository.Object);
+            mockQualificationsRepository.Object,
+            new Mock<IDateValidator>().Object,
+            new Mock<IDateTimeAdapter>().Object);
 
         // Act
         var result = await service.GetQualifications(filters);
@@ -229,7 +242,9 @@ public class WebViewServiceTests
             mockContentService.Object,
             mockWebViewPageMapper.Object,
             mockUserJourneyCookieService.Object,
-            mockQualificationsRepository.Object);
+            mockQualificationsRepository.Object,
+            new Mock<IDateValidator>().Object,
+            new Mock<IDateTimeAdapter>().Object);
 
         // Act
         var result = await service.GetQualifications(filters);
@@ -269,7 +284,9 @@ public class WebViewServiceTests
             mockContentService.Object,
             mockWebViewPageMapper.Object,
             mockUserJourneyCookieService.Object,
-            mockQualificationsRepository.Object);
+            mockQualificationsRepository.Object,
+            new Mock<IDateValidator>().Object,
+            new Mock<IDateTimeAdapter>().Object);
 
         // Act
         var result = await service.GetQualifications(filters);
@@ -309,7 +326,9 @@ public class WebViewServiceTests
             mockContentService.Object,
             mockWebViewPageMapper.Object,
             mockUserJourneyCookieService.Object,
-            mockQualificationsRepository.Object);
+            mockQualificationsRepository.Object,
+            new Mock<IDateValidator>().Object,
+            new Mock<IDateTimeAdapter>().Object);
 
         // Act
         var result = await service.GetQualifications(filters);
@@ -351,7 +370,9 @@ public class WebViewServiceTests
             mockContentService.Object,
             mockWebViewPageMapper.Object,
             mockUserJourneyCookieService.Object,
-            mockQualificationsRepository.Object);
+            mockQualificationsRepository.Object,
+            new Mock<IDateValidator>().Object,
+            new Mock<IDateTimeAdapter>().Object);
 
         // Act
         var result = await service.GetQualifications(filters);
@@ -392,7 +413,9 @@ public class WebViewServiceTests
             mockContentService.Object,
             mockWebViewPageMapper.Object,
             mockUserJourneyCookieService.Object,
-            mockQualificationsRepository.Object);
+            mockQualificationsRepository.Object,
+            new Mock<IDateValidator>().Object,
+            new Mock<IDateTimeAdapter>().Object);
 
         // Act
         var result = await service.GetQualifications(filters);
@@ -452,7 +475,9 @@ public class WebViewServiceTests
             mockContentService.Object,
             mockWebViewPageMapper.Object,
             mockUserJourneyCookieService.Object,
-            mockQualificationsRepository.Object);
+            mockQualificationsRepository.Object,
+            new Mock<IDateValidator>().Object,
+            new Mock<IDateTimeAdapter>().Object);
 
         // Act
         var result = await service.GetQualifications(filters);
@@ -494,7 +519,9 @@ public class WebViewServiceTests
             mockContentService.Object,
             mockWebViewPageMapper.Object,
             mockUserJourneyCookieService.Object,
-            mockQualificationsRepository.Object);
+            mockQualificationsRepository.Object,
+            new Mock<IDateValidator>().Object,
+            new Mock<IDateTimeAdapter>().Object);
 
         // Act
         var result = await service.GetQualifications(filters);
@@ -535,7 +562,9 @@ public class WebViewServiceTests
             mockContentService.Object,
             mockWebViewPageMapper.Object,
             mockUserJourneyCookieService.Object,
-            mockQualificationsRepository.Object);
+            mockQualificationsRepository.Object,
+            new Mock<IDateValidator>().Object,
+            new Mock<IDateTimeAdapter>().Object);
 
         // Act
         var result = await service.GetQualifications(filters);
@@ -579,7 +608,9 @@ public class WebViewServiceTests
             mockContentService.Object,
             mockWebViewPageMapper.Object,
             mockUserJourneyCookieService.Object,
-            mockQualificationsRepository.Object);
+            mockQualificationsRepository.Object,
+            new Mock<IDateValidator>().Object,
+            new Mock<IDateTimeAdapter>().Object);
 
         // Act
         service.ApplyFilters(model);
@@ -616,7 +647,9 @@ public class WebViewServiceTests
             mockContentService.Object,
             mockWebViewPageMapper.Object,
             mockUserJourneyCookieService.Object,
-            mockQualificationsRepository.Object);
+            mockQualificationsRepository.Object,
+            new Mock<IDateValidator>().Object,
+            new Mock<IDateTimeAdapter>().Object);
 
         // Act
         service.RemoveFilter("qualification-level");
@@ -652,7 +685,9 @@ public class WebViewServiceTests
             mockContentService.Object,
             mockWebViewPageMapper.Object,
             mockUserJourneyCookieService.Object,
-            mockQualificationsRepository.Object);
+            mockQualificationsRepository.Object,
+            new Mock<IDateValidator>().Object,
+            new Mock<IDateTimeAdapter>().Object);
 
         // Act
         service.RemoveFilter("start-date");
@@ -688,7 +723,9 @@ public class WebViewServiceTests
             mockContentService.Object,
             mockWebViewPageMapper.Object,
             mockUserJourneyCookieService.Object,
-            mockQualificationsRepository.Object);
+            mockQualificationsRepository.Object,
+            new Mock<IDateValidator>().Object,
+            new Mock<IDateTimeAdapter>().Object);
 
         // Act
         service.RemoveFilter("search-term");
@@ -724,7 +761,9 @@ public class WebViewServiceTests
             mockContentService.Object,
             mockWebViewPageMapper.Object,
             mockUserJourneyCookieService.Object,
-            mockQualificationsRepository.Object);
+            mockQualificationsRepository.Object,
+            new Mock<IDateValidator>().Object,
+            new Mock<IDateTimeAdapter>().Object);
 
         // Act
         service.RemoveFilter("nation");
@@ -760,7 +799,9 @@ public class WebViewServiceTests
             mockContentService.Object,
             mockWebViewPageMapper.Object,
             mockUserJourneyCookieService.Object,
-            mockQualificationsRepository.Object);
+            mockQualificationsRepository.Object,
+            new Mock<IDateValidator>().Object,
+            new Mock<IDateTimeAdapter>().Object);
 
         // Act
         service.RemoveFilter("qualification-level-start-date");
@@ -796,7 +837,9 @@ public class WebViewServiceTests
             mockContentService.Object,
             mockWebViewPageMapper.Object,
             mockUserJourneyCookieService.Object,
-            mockQualificationsRepository.Object);
+            mockQualificationsRepository.Object,
+            new Mock<IDateValidator>().Object,
+            new Mock<IDateTimeAdapter>().Object);
 
         // Act
         service.RemoveFilter("unknown-filter");
@@ -849,7 +892,9 @@ public class WebViewServiceTests
             mockContentService.Object,
             mockWebViewPageMapper.Object,
             mockUserJourneyCookieService.Object,
-            mockQualificationsRepository.Object);
+            mockQualificationsRepository.Object,
+            new Mock<IDateValidator>().Object,
+            new Mock<IDateTimeAdapter>().Object);
 
         // Act
         var result = await service.GetQualifications(filters);
@@ -895,7 +940,9 @@ public class WebViewServiceTests
             mockContentService.Object,
             mockWebViewPageMapper.Object,
             mockUserJourneyCookieService.Object,
-            mockQualificationsRepository.Object);
+            mockQualificationsRepository.Object,
+            new Mock<IDateValidator>().Object,
+            new Mock<IDateTimeAdapter>().Object);
 
         // Act
         var result = await service.MapWebViewPageContentToViewModelAsync(content, isProductionEnvironment);
@@ -927,12 +974,196 @@ public class WebViewServiceTests
             mockContentService.Object,
             mockWebViewPageMapper.Object,
             mockUserJourneyCookieService.Object,
-            mockQualificationsRepository.Object);
+            mockQualificationsRepository.Object,
+            new Mock<IDateValidator>().Object,
+            new Mock<IDateTimeAdapter>().Object);
 
         // Act
         service.SetWebViewFilters(filters);
 
         // Assert
         mockUserJourneyCookieService.Verify(x => x.SetWebViewFilters(filters), Times.Once);
+    }
+
+    [TestMethod]
+    public async Task GetQualifications_WithApprovedToStartNowFilter_ReturnsOnlyQualificationsWithNullOrFutureEndDate()
+    {
+        // Arrange
+        var mockQualificationsRepository = new Mock<IQualificationsRepository>();
+        var mockDateValidator = new Mock<IDateValidator>();
+        var mockDateTimeAdapter = new Mock<IDateTimeAdapter>();
+
+        mockDateTimeAdapter.Setup(x => x.Now()).Returns(new DateTime(2026, 12, 16));
+        mockDateValidator.Setup(x => x.GetDate(null)).Returns((DateOnly?)null);
+        mockDateValidator.Setup(x => x.GetDate("Aug-25")).Returns(new DateOnly(2025, 8, 28));
+        mockDateValidator.Setup(x => x.GetDate("Aug-27")).Returns(new DateOnly(2027, 8, 28));
+        mockDateValidator.Setup(x => x.GetDate("Dec-26")).Returns(new DateOnly(2026, 12, 28));
+
+        var qualifications = new List<Qualification>
+                             {
+                                 new("Q1", "No end date", "Org", 3) { ToWhichYear = null },
+                                 new("Q2", "Ended", "Org", 3) { ToWhichYear = "Aug-25" },
+                                 new("Q3", "Ends next year", "Org", 3) { ToWhichYear = "Aug-27" },
+                                 new("Q4", "Ends this month", "Org", 3) { ToWhichYear = "Dec-26" }
+                             };
+
+        mockQualificationsRepository.Setup(x => x.Get(It.IsAny<QualificationFilterOptions>()))
+                                    .ReturnsAsync(qualifications);
+
+        var service = new WebViewService(
+            new Mock<IContentService>().Object,
+            new Mock<IWebViewPageMapper>().Object,
+            new Mock<IUserJourneyCookieService>().Object,
+            mockQualificationsRepository.Object,
+            mockDateValidator.Object,
+            mockDateTimeAdapter.Object);
+
+        // Act
+        var result = await service.GetQualifications(new WebViewFilters
+                                                     {
+                                                         QualificationStatus = QualificationStatusFilters.ApprovedToStartNow
+                                                     });
+
+        // Assert
+        result.Select(q => q.QualificationId).Should().BeEquivalentTo("Q1", "Q3", "Q4");
+    }
+
+    [TestMethod]
+    [DataRow("")]
+    [DataRow("unknown-status")]
+    public async Task GetQualifications_WithoutApprovedToStartNowFilter_DoesNotFilterByEndDate(string qualificationStatus)
+    {
+        // Arrange
+        var mockQualificationsRepository = new Mock<IQualificationsRepository>();
+        var mockDateValidator = new Mock<IDateValidator>();
+        var mockDateTimeAdapter = new Mock<IDateTimeAdapter>();
+
+        var qualifications = new List<Qualification>
+                             {
+                                 new("Q1", "No end date", "Org", 3) { ToWhichYear = null },
+                                 new("Q2", "Ended", "Org", 3) { ToWhichYear = "Aug-19" }
+                             };
+
+        mockQualificationsRepository.Setup(x => x.Get(It.IsAny<QualificationFilterOptions>()))
+                                    .ReturnsAsync(qualifications);
+
+        var service = new WebViewService(
+            new Mock<IContentService>().Object,
+            new Mock<IWebViewPageMapper>().Object,
+            new Mock<IUserJourneyCookieService>().Object,
+            mockQualificationsRepository.Object,
+            mockDateValidator.Object,
+            mockDateTimeAdapter.Object);
+
+        // Act
+        var result = await service.GetQualifications(new WebViewFilters { QualificationStatus = qualificationStatus });
+
+        // Assert
+        result.Should().HaveCount(2);
+        mockDateValidator.Verify(x => x.GetDate(It.IsAny<string?>()), Times.Never);
+        mockDateTimeAdapter.Verify(x => x.Now(), Times.Never);
+    }
+
+    [TestMethod]
+    public async Task GetQualifications_WithApprovedToStartNowAndIncompatibleStartDateFilter_ReturnsNoQualifications()
+    {
+        // Arrange
+        var mockQualificationsRepository = new Mock<IQualificationsRepository>();
+        var mockDateValidator = new Mock<IDateValidator>();
+        var mockDateTimeAdapter = new Mock<IDateTimeAdapter>();
+
+        mockDateTimeAdapter.Setup(x => x.Now()).Returns(new DateTime(2026, 12, 16));
+        mockDateValidator.Setup(x => x.GetDate("Aug-19")).Returns(new DateOnly(2019, 8, 28));
+
+        var qualifications = new List<Qualification>
+                             {
+                                 new("Q1", "Pre 2014 qualification", "Org", 3)
+                                 {
+                                     ToWhichYear = "Aug-19",
+                                     EyqlTabs = [new Tab { Heading = "Pre-September 2014" }]
+                                 },
+                                 new("Q2", "Current qualification", "Org", 3)
+                                 {
+                                     ToWhichYear = null,
+                                     EyqlTabs = [new Tab { Heading = "Post-September 2024" }]
+                                 }
+                             };
+
+        mockQualificationsRepository.Setup(x => x.Get(It.IsAny<QualificationFilterOptions>()))
+                                    .ReturnsAsync(qualifications);
+
+        var service = new WebViewService(
+            new Mock<IContentService>().Object,
+            new Mock<IWebViewPageMapper>().Object,
+            new Mock<IUserJourneyCookieService>().Object,
+            mockQualificationsRepository.Object,
+            mockDateValidator.Object,
+            mockDateTimeAdapter.Object);
+
+        // Act
+        var result = await service.GetQualifications(new WebViewFilters
+                                                     {
+                                                         QualificationStartDate = "Pre-September 2014",
+                                                         QualificationStatus = QualificationStatusFilters.ApprovedToStartNow
+                                                     });
+
+        // Assert
+        result.Should().BeEmpty();
+    }
+
+    [TestMethod]
+    public void ApplyFilters_SetsQualificationStatusFilter()
+    {
+        // Arrange
+        var mockUserJourneyCookieService = new Mock<IUserJourneyCookieService>();
+        mockUserJourneyCookieService.Setup(x => x.GetWebViewFilters()).Returns(new WebViewFilters());
+
+        var service = new WebViewService(
+            new Mock<IContentService>().Object,
+            new Mock<IWebViewPageMapper>().Object,
+            mockUserJourneyCookieService.Object,
+            new Mock<IQualificationsRepository>().Object,
+            new Mock<IDateValidator>().Object,
+            new Mock<IDateTimeAdapter>().Object);
+
+        // Act
+        service.ApplyFilters(new EarlyYearsQualificationListModel
+                             {
+                                 QualificationStatusFilter = QualificationStatusFilters.ApprovedToStartNow
+                             });
+
+        // Assert
+        mockUserJourneyCookieService.Verify(x => x.SetWebViewFilters(It.Is<WebViewFilters>(
+                                                     f => f.QualificationStatus == QualificationStatusFilters.ApprovedToStartNow)),
+                                            Times.Once);
+    }
+
+    [TestMethod]
+    public void RemoveFilter_RemovesQualificationStatus_WhenFilterContainsQualificationStatus()
+    {
+        // Arrange
+        var mockUserJourneyCookieService = new Mock<IUserJourneyCookieService>();
+        mockUserJourneyCookieService.Setup(x => x.GetWebViewFilters()).Returns(new WebViewFilters
+            {
+                QualificationLevel = "3",
+                QualificationStatus = QualificationStatusFilters.ApprovedToStartNow
+            });
+
+        var service = new WebViewService(
+            new Mock<IContentService>().Object,
+            new Mock<IWebViewPageMapper>().Object,
+            mockUserJourneyCookieService.Object,
+            new Mock<IQualificationsRepository>().Object,
+            new Mock<IDateValidator>().Object,
+            new Mock<IDateTimeAdapter>().Object);
+
+        // Act
+        service.RemoveFilter($"qualification-status-{QualificationStatusFilters.ApprovedToStartNow}");
+
+        // Assert
+        mockUserJourneyCookieService.Verify(x => x.SetWebViewFilters(It.Is<WebViewFilters>(
+                                                     f => f.QualificationStatus == string.Empty &&
+                                                          f.QualificationLevel == "3")),
+                                            Times.Once);
     }
 }

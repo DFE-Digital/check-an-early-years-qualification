@@ -1407,6 +1407,7 @@ public class MockContentfulService : IContentService
                 QualificationStartDateHeading = "Qualification start date",
                 NationHeading = "Qualification awarded in",
                 QualificationLevelHeading = "Qualification level",
+                QualificationStatusHeading = "Qualification status",
                 ApplyFiltersButtonContent = "Apply filters",
                 NoFiltersSelectedContent = "No filters selected.",
                 BackButton = new NavigationLink
@@ -1467,6 +1468,11 @@ public class MockContentfulService : IContentService
                     { Label = "Wales", Value = "wales" },
                     new Option
                     { Label = "Northern Ireland", Value = "northern-ireland" },
+                ],
+                QualificationStatusFilters =
+                [
+                    new Option
+                    { Label = "Approved to start now", Value = "approved-to-start-now" }
                 ],
                 ClearFiltersLinkLabel = "Clear filters",
                 NoQualificationsFoundContent = ContentfulContentHelper.Paragraph("No qualifications match the filters you selected."),

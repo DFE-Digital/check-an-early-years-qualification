@@ -316,6 +316,20 @@ public class MockQualificationsRepository(IQualificationListFilter qualification
                         }
                     ]
                 },
+                new Qualification("EYQ-312", "Qualification 312", AwardingOrganisations.Various, 7)
+                {
+                    StaffChildRatio = 3,
+                    FromWhichYear = "Sep-24",
+                    ToWhichYear = "Aug-25",
+                    EyqlTabs =
+                    [
+                        new Tab
+                        {
+                            Heading = "Post-September 2024",
+                            Order = 3
+                        }
+                    ]
+                },
                 new Qualification("EYQ-307", "Degrees at level 6", AwardingOrganisations.Ncfe, 3)
                 {
                     FromWhichYear = startDate,

@@ -1488,6 +1488,12 @@ public class MockContentfulServiceTests
                 new Option
                     { Label = "Level 7", Value = "7" },
             ]);
+        result.QualificationStatusHeading.Should().Be("Qualification status");
+        result.QualificationStatusFilters.Should().BeEquivalentTo(
+            [
+                new Option
+                    { Label = "Approved to start now", Value = "approved-to-start-now" }
+            ]);
         result.ClearFiltersLinkLabel.Should().Be("Clear filters");
         result.NoQualificationsFoundContent.Should().BeEquivalentTo(ContentfulContentHelper.Paragraph("No qualifications match the filters you selected."));
         result.PostHeadingContent.Should().BeEquivalentTo(ContentfulContentHelper.Paragraph("This list shows all the qualifications that are approved by the Department for Education as full and relevant."));

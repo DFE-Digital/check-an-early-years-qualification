@@ -300,7 +300,7 @@ public class QualificationListControllerTests
                                                          mockQualificationDownloadService.Object,
                                                          mockEnvironmentService.Object);
 
-        var result = controller.Link(nation, level, startDate, searchTerm) as RedirectToActionResult;
+        var result = controller.Link(nation, level, startDate, searchTerm, null) as RedirectToActionResult;
 
         Assert.IsNotNull(result);
         Assert.AreEqual(nameof(QualificationListController.Index), result.ActionName);
@@ -329,7 +329,7 @@ public class QualificationListControllerTests
                                                          mockQualificationDownloadService.Object,
                                                          mockEnvironmentService.Object);
         
-        var result = controller.Link(nation, level, startDate, searchTerm) as RedirectToActionResult;
+        var result = controller.Link(nation, level, startDate, searchTerm, null) as RedirectToActionResult;
 
         Assert.IsNotNull(result);
         Assert.AreEqual(nameof(QualificationListController.Index), result.ActionName);
@@ -356,7 +356,7 @@ public class QualificationListControllerTests
                                                          mockQualificationDownloadService.Object,
                                                          mockEnvironmentService.Object);
         
-        var result = controller.Link(null, level, null, null) as RedirectToActionResult;
+        var result = controller.Link(null, level, null, null, null) as RedirectToActionResult;
 
         Assert.IsNotNull(result);
         Assert.AreEqual(nameof(QualificationListController.Index), result.ActionName);
@@ -366,6 +366,57 @@ public class QualificationListControllerTests
                                                               m.NationFilter == string.Empty  &&
                                                               m.QualificationStartDateFilter == string.Empty  &&
                                                               m.SearchTermFilter == string.Empty 
+                                                          )), Times.Once);
+    }
+
+    [TestMethod]
+    public void Link_WhenStartDateAndQualificationStatusProvided_AppliesBothFilters()
+    {
+        const string startDate = "Post-September 2024";
+        const string qualificationStatus = "approved-to-start-now";
+
+        var mockLogger = new Mock<ILogger<QualificationListController>>();
+        var mockWebViewService = new Mock<IWebViewService>();
+        var mockQualificationDownloadService = new Mock<IQualificationDownloadService>();
+        var mockEnvironmentService = CreateEnvironmentService();
+
+        var controller = new QualificationListController(mockLogger.Object, mockWebViewService.Object,
+                                                         mockQualificationDownloadService.Object,
+                                                         mockEnvironmentService.Object);
+
+        var result = controller.Link(null, null, startDate, null, qualificationStatus) as RedirectToActionResult;
+
+        Assert.IsNotNull(result);
+        Assert.AreEqual(nameof(QualificationListController.Index), result.ActionName);
+
+        mockWebViewService.Verify(s => s.ApplyFilters(It.Is<EarlyYearsQualificationListModel>(m =>
+                                                              m.QualificationStartDateFilter == startDate &&
+                                                              m.QualificationStatusFilter == qualificationStatus &&
+                                                              m.NationFilter == string.Empty &&
+                                                              m.QualificationLevelFilter == string.Empty &&
+                                                              m.SearchTermFilter == string.Empty
+                                                          )), Times.Once);
+    }
+
+    [TestMethod]
+    [DataRow(null)]
+    [DataRow("")]
+    [DataRow("   ")]
+    public void Link_WhenQualificationStatusIsNullOrWhitespace_LeavesQualificationStatusEmpty(string? qualificationStatus)
+    {
+        var mockLogger = new Mock<ILogger<QualificationListController>>();
+        var mockWebViewService = new Mock<IWebViewService>();
+        var mockQualificationDownloadService = new Mock<IQualificationDownloadService>();
+        var mockEnvironmentService = CreateEnvironmentService();
+
+        var controller = new QualificationListController(mockLogger.Object, mockWebViewService.Object,
+                                                         mockQualificationDownloadService.Object,
+                                                         mockEnvironmentService.Object);
+
+        controller.Link(null, null, null, null, qualificationStatus);
+
+        mockWebViewService.Verify(s => s.ApplyFilters(It.Is<EarlyYearsQualificationListModel>(m =>
+                                                              m.QualificationStatusFilter == string.Empty
                                                           )), Times.Once);
     }
 
