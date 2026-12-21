@@ -23,8 +23,7 @@ type Scenario = {
     yearAwarded: string,
     selectedLevel: number,
     expectedText: string,
-    expectedUrl: string,
-    insetTextSelector?: string
+    expectedUrl: string
 }
 
 const expectedTexts: Record<string, string> = {
@@ -122,9 +121,7 @@ test.describe('A spec used to validate variants for qualification results and â€
             monthAwarded: '02',
             yearAwarded: '2002',
             selectedLevel: 0,
-            expectedText: expectedTexts.before2014,
-            // This page uses the static page inset text field rather than inset text inside the body content
-            //insetTextSelector: "#static-page-inset-text"
+            expectedText: expectedTexts.before2014
         }),
 
         // Between 1 September 2014 and 31 March 2019
@@ -276,8 +273,7 @@ test.describe('A spec used to validate variants for qualification results and â€
     // pracitioner scenarios have the same data as manager scenarios, but isCheckingOwnQualification is true
     const practitionerScenarios = managerScenarios.map(obj => ({
         ...obj,
-        isCheckingOwnQualification: true,
-        insetTextSelector: undefined
+        isCheckingOwnQualification: true
     }));
 
     [...managerScenarios, ...practitionerScenarios].forEach((scenario) => {
@@ -290,10 +286,10 @@ test.describe('A spec used to validate variants for qualification results and â€
             await selectNotOnTheListAsTheAwardingOrganisation(page);
             await checkYourAnswersPage(page);
             await selectICannotFindTheQualification(page);
-            await checkText(page, scenario.insetTextSelector ?? "#static-page-body > div.govuk-inset-text > p", getHeaderText(scenario));
+            await checkText(page, "#static-page-inset-text", getHeaderText(scenario));
 
             if (scenario.isCheckingOwnQualification) {
-                await expect(page.getByText('If you need more help')).toBeVisible();
+                await expect(page.locator('#static-page-body').getByText('If you need more help')).toBeVisible();
                 await expect(page.getByText('Related content')).not.toBeAttached();
             }
             else {
