@@ -46,7 +46,7 @@ public class MockQualificationsRepositoryTests
     [DataRow(4, new[] { "EYQ-104", "EYQ-105", "EYQ-303" })]
     [DataRow(5, new[] { "EYQ-106", "EYQ-107", "EYQ-304" })]
     [DataRow(6, new[] { "EYQ-108", "EYQ-109", "EYQ-321" , "EYQ-305" })]
-    [DataRow(7, new[] { "EYQ-110", "EYQ-111", "EYQ-306" })]
+    [DataRow(7, new[] { "EYQ-110", "EYQ-111", "EYQ-306", "EYQ-312" })]
     [DataRow(8, new[] { "EYQ-112", "EYQ-113" })]
 #pragma warning restore CA1861
     public async Task GetFilteredQualifications_PassInLevel_ReturnsExpectedQualifications(

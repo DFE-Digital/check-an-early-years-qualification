@@ -83,7 +83,7 @@ public class QualificationListController(
     }
     
     [HttpGet("link")]
-    public IActionResult Link(string? nationFilter, int? levelFilter, string? startDateFilter, string? searchTermFilter)
+    public IActionResult Link(string? nationFilter, int? levelFilter, string? startDateFilter, string? searchTermFilter, string? qualificationStatusFilter)
     {
         var model = new EarlyYearsQualificationListModel();
         if (!string.IsNullOrWhiteSpace(nationFilter))
@@ -105,7 +105,12 @@ public class QualificationListController(
         {
             model.SearchTermFilter = searchTermFilter;
         }
-        
+
+        if (!string.IsNullOrWhiteSpace(qualificationStatusFilter))
+        {
+            model.QualificationStatusFilter = qualificationStatusFilter;
+        }
+
         webViewService.ApplyFilters(model);
 
         return RedirectToAction(nameof(Index));

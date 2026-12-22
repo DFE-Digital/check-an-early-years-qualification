@@ -9,5 +9,7 @@
         public string QualificationLevel { get; set; } = string.Empty;
 
         public string Nation { get; set; } = string.Empty;
+
+        public string QualificationStatus { get; set; } = string.Empty;
     }
 }

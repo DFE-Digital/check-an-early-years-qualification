@@ -46,6 +46,8 @@ test.describe("A spec that tests the webview page", {tag: "@e2e"}, () => {
         await checkText(page, "input[value='5'] ~ label", "Level 5");
         await checkText(page, "input[value='6'] ~ label", "Level 6");
         await checkText(page, "input[value='7'] ~ label", "Level 7");
+        await checkText(page, "#apply-filter-form div:nth-child(5) legend", "Qualification status");
+        await checkText(page, "input[value='approved-to-start-now'] ~ label", "Approved to start now");
         await checkText(page, "#apply-filter-form button", "Apply filters");
     });
 
@@ -186,12 +188,17 @@ test.describe("A spec that tests the webview page", {tag: "@e2e"}, () => {
         await checkTextContains(page, "button[value^='start-date']", "On or after September 2014");
         await checkTextContains(page, "button[value^='qualification-level']", `5`);
         await checkText(page, "#qualification-webview-results > h2", "1 qualification found");
+        await page.locator("input[value='approved-to-start-now']").check();
+        await page.locator("#apply-filter-form button").click();
+        await checkTextContains(page, "button[value^='qualification-status']", "Approved to start now");
         await page.locator(`a[href='/early-years-qualification-list/clear-filters']`).click();
         await checkText(page, "#qualification-webview-results > h2", "Showing all the qualifications");
         await doesNotExist(page, `button[value^='search-term']`);
         await doesNotExist(page, `button[value^='nation']`);
         await doesNotExist(page, `button[value^='start-date']`);
         await doesNotExist(page, `button[value^='qualification-level']`);
+        await doesNotExist(page, `button[value^='qualification-status']`);
+        await expect(page.locator("input[value='approved-to-start-now']")).not.toBeChecked();
     });
 
     test(`No qualifications found based on filters`, async ({ page }) => {
@@ -229,6 +236,57 @@ test.describe("A spec that tests the webview page", {tag: "@e2e"}, () => {
         await doesNotExist(page, `button[value^='qualification-level']`);
     });
 
+    test(`Qualification status filter is removed when the active filter is selected`, async ({ page }) => {
+        await page.locator("input[value='approved-to-start-now']").check();
+        await page.locator("#apply-filter-form button").click();
+        await checkTextContains(page, "button[value^='qualification-status']", "Approved to start now");
+        await page.locator("button[value^='qualification-status']").click();
+        await doesNotExist(page, `button[value^='qualification-status']`);
+        await expect(page.locator("input[value='approved-to-start-now']")).not.toBeChecked();
+        await checkText(page, "#qualification-webview-results > h2", "Showing all the qualifications");
+    });
+
+    test(`Approved to start now filter only returns qualifications with no end date or an end date in the future`, async ({ page }) => {
+        await page.locator("input[value='approved-to-start-now']").check();
+        await page.locator("#apply-filter-form button").click();
+        await checkUrl(page, "/early-years-qualification-list");
+        await checkTextContains(page, "button[value^='qualification-status']", "Approved to start now");
+        await expect(page.locator("input[value='approved-to-start-now']")).toBeChecked();
+
+        const now = new Date();
+        const rows = page.locator('.govuk-summary-card .govuk-summary-card__content > dl > div:nth-child(4) dd');
+        const allRows = await rows.all();
+        expect(allRows.length).toBeGreaterThan(0);
+        for (const row of allRows) {
+            const content = await row.innerText();
+            if (content != "-") {
+                const endDate = new Date(content);
+                const endOfMonth = new Date(endDate.getFullYear(), endDate.getMonth() + 1, 0);
+                expect(endOfMonth.getTime()).toBeGreaterThanOrEqual(new Date(now.getFullYear(), now.getMonth(), 1).getTime());
+            }
+        }
+    });
+
+    test(`Approved to start now combined with an incompatible filter returns no qualifications`, async ({ page }) => {
+        await page.locator("input[value='Pre-September 2014']").click();
+        await page.locator("input[value='approved-to-start-now']").check();
+        await page.locator("#apply-filter-form button").click();
+        await checkUrl(page, "/early-years-qualification-list");
+        await checkTextContains(page, "button[value^='start-date']", "Before September 2014");
+        await checkTextContains(page, "button[value^='qualification-status']", "Approved to start now");
+        await checkText(page, "#qualification-webview-results > h2", "0 qualifications found");
+    });
+
+    test(`Approved to start now hides Post-September 2024 qualifications that have ended`, async ({ page }) => {
+        await page.locator("input[value='Post-September 2024']").click();
+        await page.locator("#apply-filter-form button").click();
+        await expect(page.locator("#qualification-webview-results .govuk-summary-card h3", { hasText: "Qualification 312" })).toHaveCount(1);
+        await page.locator("input[value='approved-to-start-now']").check();
+        await page.locator("#apply-filter-form button").click();
+        await expect(page.locator("#qualification-webview-results .govuk-summary-card h3", { hasText: "Qualification 312" })).toHaveCount(0);
+        await expect(page.locator("#qualification-webview-results .govuk-summary-card h3", { hasText: "Qualification 306" })).toHaveCount(1);
+    });
+
     test(`Link to WebView with query params sets the filters correctly`, async ({ page }) => {
         await page.goto("/early-years-qualification-list/link?levelFilter=3&nationFilter=england&searchTermFilter=Cache&startDateFilter=Post-September%202014");
         await checkUrl(page, "/early-years-qualification-list");
@@ -236,5 +294,15 @@ test.describe("A spec that tests the webview page", {tag: "@e2e"}, () => {
         await checkTextContains(page, "button[value^='nation']", "England");
         await checkTextContains(page, "button[value^='start-date']", "On or after September 2014");
         await checkTextContains(page, "button[value^='qualification-level']", `3`);
+    });
+
+    test(`Link from Find an approved early years course preselects start date and qualification status filters`, async ({ page }) => {
+        await page.goto("/early-years-qualification-list/link?startDateFilter=Post-September%202024&qualificationStatusFilter=approved-to-start-now");
+        await checkUrl(page, "/early-years-qualification-list");
+        await checkTextContains(page, "button[value^='start-date']", "On or after September 2024");
+        await checkTextContains(page, "button[value^='qualification-status']", "Approved to start now");
+        await expect(page.locator("input[value='Post-September 2024']")).toBeChecked();
+        await expect(page.locator("input[value='approved-to-start-now']")).toBeChecked();
+        await expect(page.locator("#qualification-webview-results .govuk-summary-card h3", { hasText: "Qualification 312" })).toHaveCount(0);
     });
 });
