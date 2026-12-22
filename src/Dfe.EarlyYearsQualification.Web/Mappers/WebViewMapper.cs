@@ -17,6 +17,7 @@ public class WebViewMapper(IGovUkContentParser contentParser) : IWebViewPageMapp
     {
         var startDateFilters = OptionItemMapper.Map(content.StartDateFilters);
         var nationFilters = OptionItemMapper.Map(content.NationFilters);
+        var qualificationStatusFilters = OptionItemMapper.Map(content.QualificationStatusFilters);
 
         var model = new EarlyYearsQualificationListModel
         {
@@ -41,6 +42,7 @@ public class WebViewMapper(IGovUkContentParser contentParser) : IWebViewPageMapp
             QualificationStartDateFilter = webViewFilters.QualificationStartDate,
             SearchTermFilter = webViewFilters.SearchTerm,
             NationFilter = webViewFilters.Nation,
+            QualificationStatusFilter = webViewFilters.QualificationStatus,
             NoQualificationsFoundContent = await contentParser.ToHtml(content.NoQualificationsFoundContent),
             CheckIfAnEarlyYearsQualificationIsFullAndRelevantContent = await contentParser.ToHtml(content.QualificationIsFullAndRelevantContent),
             QualificationLevelPostHeaderContent = await contentParser.ToHtml(content.QualificationLevelPostHeaderContent),
@@ -52,12 +54,15 @@ public class WebViewMapper(IGovUkContentParser contentParser) : IWebViewPageMapp
             QualificationStartDateHeading = content.QualificationStartDateHeading,
             QualificationLevelHeading = content.QualificationLevelHeading,
             NationHeading = content.NationHeading,
+            QualificationStatusHeading = content.QualificationStatusHeading,
             NoFiltersSelectedContent = content.NoFiltersSelectedContent,
             StartDateFilters = startDateFilters,
             LevelFilters = OptionItemMapper.Map(content.LevelFilters),
             NationFilters = nationFilters,
+            QualificationStatusFilters = qualificationStatusFilters,
             SelectedNationFilterLabel = ExtractFilterLabel(nationFilters, webViewFilters.Nation),
             SelectedStartDateFilterLabel = ExtractFilterLabel(startDateFilters, webViewFilters.QualificationStartDate),
+            SelectedQualificationStatusFilterLabel = ExtractFilterLabel(qualificationStatusFilters, webViewFilters.QualificationStatus),
             IsProductionEnvironment = isProductionEnvironment,
             BackToTopButton = BackToTopButtonMapper.Map(content.BackToTopButton),
             NotificationBanner = await MapNotificationBanner(content.NotificationBanner)

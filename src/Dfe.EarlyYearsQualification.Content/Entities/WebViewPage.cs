@@ -50,6 +50,8 @@ public class WebViewPage
 
     public string NationHeading { get; init; } = string.Empty;
 
+    public string QualificationStatusHeading { get; init; } = string.Empty;
+
     public string ApplyFiltersButtonContent { get; init; } = string.Empty;
 
     public string ClearFiltersLinkLabel { get; init; } = string.Empty;
@@ -61,6 +63,8 @@ public class WebViewPage
     public List<IOptionItem> LevelFilters { get; init; } = [];
 
     public List<IOptionItem> NationFilters { get; init; } = [];
+
+    public List<IOptionItem> QualificationStatusFilters { get; init; } = [];
 
     public string MultipleQualificationsFoundText { get; init; } = string.Empty;
 

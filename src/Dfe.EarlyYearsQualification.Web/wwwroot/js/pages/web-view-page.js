@@ -10,7 +10,7 @@ $(window).on('load', function () {
 $("#remove-filter-form").on("submit", function (event) {
     window.dataLayer.push({
         'event': 'webview-remove-filter',
-        'answer': event.originalEvent.submitter.value.replace(/search-term-|start-date-|nation-|qualification-level-/g, ""),
+        'answer': event.originalEvent.submitter.value.replace(/search-term-|start-date-|nation-|qualification-level-|qualification-status-/g, ""),
     });
 });
 
@@ -22,7 +22,7 @@ $(window).on('afterprint', function () {
 });
 
 function getCurrentFilters() {
-    const prefixes = ['search-term', 'nation', 'start-date', 'qualification-level'];
+    const prefixes = ['search-term', 'nation', 'start-date', 'qualification-level', 'qualification-status'];
     const filters = {};
 
     prefixes.forEach(prefix => {

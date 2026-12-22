@@ -61,6 +61,22 @@ public class EarlyYearsQualificationListModelTests
     }
 
     [TestMethod]
+    public void HasFilters_QualificationStatusFilterSet_ReturnsTrue()
+    {
+        // Arrange
+        var model = new EarlyYearsQualificationListModel
+        {
+            QualificationStatusFilter = "approved-to-start-now"
+        };
+
+        // Act
+        var result = model.HasFilters;
+
+        // Assert
+        result.Should().BeTrue();
+    }
+
+    [TestMethod]
     public void HasFilters_QualificationStartDateFilterSet_ReturnsTrue()
     {
         // Arrange
