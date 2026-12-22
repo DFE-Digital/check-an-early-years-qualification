@@ -23,7 +23,7 @@ export async function goToStartPage(page: Page, context: BrowserContext) {
 export async function startJourney(page: Page, context: BrowserContext) {
     await goToStartPage(page, context);
 
-    await page.waitForFunction(() => document.title === "Start - Check an Early Years qualification")
+    await expect(page).toHaveTitle("Start - Check an Early Years qualification");
     await expect(page.locator("#start-now-button")).toBeVisible();
     await page.locator("#start-now-button").click();
 
